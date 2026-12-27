@@ -1,5 +1,5 @@
 // Change APP ici ET VERSION dans app.js à chaque mise à jour des fichiers.
-const APP='touche-17',TILES='tiles',MAX=4000;
+const APP='touche-18',TILES='tiles',MAX=4000;
 const SHELL=['./','index.html','app.css','app.js','leaflet.js','qrcode.js','leaflet.css','manifest.webmanifest','icon-180.png','icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('touche-')&&n!==APP).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));

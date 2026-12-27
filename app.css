@@ -72,3 +72,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:40px!important;back
 #cI img{width:100%;border-radius:16px;display:block}
 :root{--cloud:light-dark(#9db3ae,#b9cbc6);--snow:light-dark(#5b9fcf,#cfe8fa)}.wx{--cloud:#e3eeeb;--snow:#cfe8fa}
 .wx .top{display:flex;align-items:center;justify-content:space-between;gap:16px}.wi{display:block;flex:none}.hrs .wi{margin:4px auto 2px}
+.wx{position:relative;overflow:hidden;text-shadow:0 1px 6px #0006}.wx>*{position:relative}.wx p{color:#ffffffeb}.wx .scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.drift{animation:drift 50s ease-in-out infinite alternate}.rain{animation:fall .9s linear infinite}.snow{animation:fall 11s linear infinite}.bolt{animation:bolt 6s infinite}
+@keyframes drift{from{transform:translateX(-24px)}to{transform:translateX(34px)}}@keyframes fall{to{transform:translateY(300px)}}@keyframes bolt{0%,91%,95%,100%{opacity:.12}92.500%,96.500%{opacity:.75}}
+@media(prefers-reduced-motion:reduce){.drift,.rain,.snow,.bolt{animation:none}}

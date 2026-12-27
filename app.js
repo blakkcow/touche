@@ -1,5 +1,5 @@
 'use strict';
-const VERSION=17;
+const VERSION=18;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -404,12 +404,33 @@ function wxIcon(c,day,size){
   const b=c===0?star(16,16,8):c<3?star(20.500,11,5.200)+`<g transform="translate(-2 2)">${cl}</g>`:c===3?cl:c<50?up+'<path stroke="var(--cloud)" stroke-width="2.400" stroke-linecap="round" d="M6 24h20M9 28.500h14"/>':c<60?up+drops(2):c<70?up+drops(3):c<80?up+flakes:c<83?star(23,8,4.500)+up+drops(3):c<90?star(23,8,4.500)+up+flakes:up+drops(1)+'<path fill="#f2b632" d="M18 17l-5 7h3.500l-1.500 6 6-8h-3.600l2.100-5z"/>';
   return`<svg class="wi" width="${size}" height="${size}" viewBox="0 0 32 32" role="img" aria-label="${sky(c)}">${b}</svg>`;
 }
+// décor du bandeau météo : dégradé selon le temps et l'heure, plus nuages, étoiles, pluie, neige ou éclairs
+function wxScene(c,day,low){
+  const kind=c===0?'clear':c<3?'part':c===3?'over':c<50?'fog':c<70||c>=80&&c<83?'rain':c<80||c>=83&&c<90?'snow':'storm';
+  const bg={clear:['#0d5aa3','#2b76b6','#050d26','#1b2f5c'],part:['#165a98','#2f6c98','#0a1430','#293a5c'],over:['#33444e','#475963','#141d25','#303c47'],fog:['#46545a','#556366','#20282c','#3e484c'],rain:['#263846','#3a4f5e','#0d161f','#273642'],snow:['#3d5469','#506577','#18222f','#3a4757'],storm:['#222638','#383d54','#0c0d18','#2a2c40']}[kind];
+  let[a,b]=day?bg:bg.slice(2);if(low&&(kind==='clear'||kind==='part'))[a,b]=['#2f3a75','#9c4a3a'];
+  // nuages opaques, teintés à partir du ciel : ils se recouvrent proprement
+  const mix=p=>'#'+[1,3,5].map(i=>Math.round(parseInt(b.slice(i,i+2),16)*(1-p)+255*p).toString(16).padStart(2,'0')).join('');
+  const cloud=(x,y,k,o,t)=>`<g class="drift" style="animation-duration:${t}s"><path transform="translate(${x} ${y}) scale(${k})" fill="${mix(o)}" d="M9.500 25a6 6 0 01-.7-11.960A8 8 0 0124 14.200 5.500 5.500 0 0123.500 25z"/></g>`;
+  const rnd=i=>{const v=Math.sin(i*127.1+11.7)*43758.5;return v-Math.floor(v)},many=(n,f)=>Array.from({length:n},(_,i)=>f(rnd(i),rnd(i+500),rnd(i+900))).join('');
+  const fall=(cls,x)=>`<g class="${cls}">${x}<g transform="translate(0 -300)">${x}</g></g>`;let o='';
+  if((kind==='clear'||kind==='part')&&!day&&!low)o+=many(60,(x,y,z)=>x<.62&&y>.5?'':`<circle cx="${(x*400).toFixed()}" cy="${(y*230).toFixed()}" r="${(.5+z).toFixed(1)}" fill="#fff" opacity="${(.35+z*.6).toFixed(2)}"/>`);
+  if(kind==='clear'||kind==='part')o+=`<circle cx="335" cy="${low?190:95}" r="150" fill="url(#gl)"/>`;
+  if(kind==='part')o+=cloud(-60,-70,7,.1,46)+cloud(150,-75,6,.16,60);
+  if('over rain snow storm'.includes(kind))o+=cloud(130,-60,12,.03,70)+cloud(-110,-130,11,.07,52)+cloud(170,-150,11,.12,60)+cloud(40,-125,8,.17,44);
+  if(kind==='fog')o+=[40,95,150,205,260].map((y,i)=>`<g class="drift" style="animation-duration:${30+i*8}s"><rect x="${-60+i%2*60}" y="${y}" width="440" height="26" rx="13" fill="#fff" opacity=".09"/></g>`).join('');
+  if(kind==='rain'||kind==='storm')o+=fall('rain',many(c<60?22:48,(x,y,z)=>`<path d="M${(x*420).toFixed()} ${(y*300).toFixed()}l-3 ${(10+z*10).toFixed()}" stroke="#cfe6ff" stroke-width="1.300" stroke-linecap="round" opacity="${(.2+z*.25).toFixed(2)}"/>`));
+  if(kind==='snow')o+=fall('snow',many(44,(x,y,z)=>`<circle cx="${(x*400).toFixed()}" cy="${(y*300).toFixed()}" r="${(1+z*2).toFixed(1)}" fill="#fff" opacity="${(.3+z*.4).toFixed(2)}"/>`));
+  if(kind==='storm')o+='<path class="bolt" d="M215 0l-34 92h28l-22 78 62-100h-32l30-70z" fill="#ffe9a8" opacity=".3"/>';
+  return{bg:`linear-gradient(${a},${b})`,svg:`<svg class="scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="gl"><stop offset="0" stop-color="${low?'#ffb36b':day?'#ffe08a':'#cfdcff'}" stop-opacity="${day||low?.45:.22}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>${o}</svg>`};
+}
 function moon(){const a=((Date.now()-Date.UTC(2000,0,6,18,14))/864e5/29.530588853%1+1)%1;return[['Nouvelle lune','Premier croissant','Premier quartier','Gibbeuse croissante','Pleine lune','Gibbeuse décroissante','Dernier quartier','Dernier croissant'][Math.round(a*8)%8],Math.round((1-Math.cos(2*Math.PI*a))/2*100)]}
 async function pMeteo(){
   const c=pos||map.getCenter(),g=$('#page');g.innerHTML='<h1>Météo</h1><p class="mute">Chargement…</p>';let d;
   try{d=await weather(c.lat,c.lng)}catch{if(cur==='meteo'){g.innerHTML='<h1>Météo</h1><div class="empty"><h3>Météo indisponible</h3><p>Pas de réseau, ou le service ne répond pas. La carte déjà vue et ton carnet marchent sans.</p></div><button id="mR">Réessayer</button>';$('#mR').onclick=pMeteo}return}
   if(cur!=='meteo')return;const n=d.current,b=brief(d),i=hi(d),sr=d.daily.sunrise[1]*1e3,ss=d.daily.sunset[1]*1e3,m=moon(),day=new Date(sr).setHours(0,0,0,0),pc=t=>((t-day)/864e5*100).toFixed(1);
-  g.innerHTML=`<div class="wx"><div class="top"><div class="t">${b.t}°</div>${wxIcon(n.weather_code,n.is_day!==0,112)}</div><h3 style="font-size:22px">${sky(n.weather_code)}</h3><p>${pos?'À ta position':'Au centre de la carte'}, ${hm(n.time*1e3)}</p></div>
+  const near=[...d.daily.sunrise,...d.daily.sunset].some(t=>Math.abs(n.time-t)<2400),sc=wxScene(n.weather_code,n.is_day!==0,near);
+  g.innerHTML=`<div class="wx" style="background:${sc.bg}">${sc.svg}<div class="top"><div class="t">${b.t}°</div>${wxIcon(n.weather_code,n.is_day!==0,112)}</div><h3 style="font-size:22px">${sky(n.weather_code)}</h3><p>${pos?'À ta position':'Au centre de la carte'}, ${hm(n.time*1e3)}</p></div>
   <div class="fig"><div><b>${b.w} km/h</b>vent de ${b.d}</div><div><b>${Math.round(n.wind_gusts_10m)} km/h</b>rafales</div><div><b>${b.p}</b>hPa, ${b.tr}</div></div>
   <h2>Prochaines heures</h2><div class="hrs">${d.hourly.time.slice(i,i+13).map((t,k)=>`<div>${new Date(t*1e3).getHours()} h${d.hourly.weather_code?.[i+k]!=null?wxIcon(d.hourly.weather_code[i+k],d.hourly.is_day?.[i+k]!==0,34):''}<b>${Math.round(d.hourly.temperature_2m[i+k])}°</b>${Math.round(d.hourly.wind_speed_10m[i+k])} km/h<br>pluie ${d.hourly.precipitation_probability[i+k]??0} %</div>`).join('')}</div>
   <h2>Soleil et lune</h2><div class="sun"><i style="left:${pc(sr)}%;right:${100-pc(ss)}%"></i><u style="left:${pc(Date.now())}%"></u></div><p style="margin:0">Lever ${hm(sr)}, coucher ${hm(ss)}. ${m[0]}, éclairée à ${m[1]} %.</p>
