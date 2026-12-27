@@ -76,3 +76,4 @@ select{appearance:none;-webkit-appearance:none;padding-right:40px!important;back
 .drift{animation:drift 50s ease-in-out infinite alternate}.rain{animation:fall .9s linear infinite}.snow{animation:fall 11s linear infinite}.bolt{animation:bolt 6s infinite}
 @keyframes drift{from{transform:translateX(-24px)}to{transform:translateX(34px)}}@keyframes fall{to{transform:translateY(300px)}}@keyframes bolt{0%,91%,95%,100%{opacity:.12}92.500%,96.500%{opacity:.75}}
 @media(prefers-reduced-motion:reduce){.drift,.rain,.snow,.bolt{animation:none}}
+.nav3{display:grid;gap:8px;margin-top:16px}.nav3 a.btn{min-height:58px;font-size:17px}

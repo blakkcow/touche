@@ -1,5 +1,5 @@
 'use strict';
-const VERSION=18;
+const VERSION=19;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -175,6 +175,12 @@ async function form(s){
     }catch(x){ok.disabled=false;fail(x)}
   };
 }
+// choix de l'app de navigation
+function goTo(s){
+  const p=(+s.lat).toFixed(6)+','+(+s.lng).toFixed(6),apps=[['Google Maps','https://www.google.com/maps/dir/?api=1&destination='+p],['Plans','https://maps.apple.com/?daddr='+p],['Waze','https://waze.com/ul?ll='+p+'&navigate=yes']];
+  sheet(head('Y aller avec',esc(s.name||s.species||TYPES[s.type]?.[0]||''))+`<div class="nav3">${apps.map(([n,u])=>`<a class="btn" target="_blank" rel="noopener" href="${esc(u)}">${n}</a>`).join('')}</div><button class="save" id="gB">Retour</button>`);
+  $('#gB').onclick=()=>openSpot(s);$('.nav3').onclick=e=>{if(e.target.closest('a'))setTimeout(()=>closeSheet(true),300)};
+}
 async function openSpot(s){
   const media=(await Promise.all((s.media||[]).map(id=>get('media',id)))).filter(Boolean),urls=media.map(blobUrl),T=TYPES[s.type]||TYPES.spot;
   const facts=[...fishOf(s),s.species,s.size&&s.size+' cm',s.weight&&s.weight+' kg',s.lure].filter(Boolean).join(' · ');
@@ -182,9 +188,9 @@ async function openSpot(s){
   `<div class="pics big">${media.map((m,i)=>m.type.startsWith('image')?`<div><img src="${urls[i]}" alt="Photo de l’endroit"></div>`:'').join('')}</div>${facts?`<h3 style="margin-top:14px">${esc(facts)}</h3>`:''}
   ${s.note?`<p style="white-space:pre-wrap">${esc(s.note)}</p>`:''}${media.map((m,i)=>m.type.startsWith('audio')?`<audio controls src="${urls[i]}"></audio>`:'').join('')}
   ${s.wx?`<p class="mute">Au moment du marquage : ${esc(s.wx.t)} °C, vent ${esc(s.wx.w)} km/h ${esc(s.wx.d)}, ${esc(s.wx.p)} hPa (${esc(s.wx.tr)})</p>`:''}
-  <div class="row" style="margin-top:16px"><a class="btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${+s.lat},${+s.lng}">Y aller</a><button id="sV">Voir sur la carte</button><a class="btn" id="sS" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${+s.lat},${+s.lng}">Street View</a></div><div class="row" style="margin-top:8px"><button class="go" id="sP">Carte de partage</button></div><div class="row" style="margin-top:8px"><button id="sE">Modifier</button><button id="sD" class="warn">Supprimer</button></div>`,null,()=>urls.forEach(URL.revokeObjectURL));
+  <div class="row" style="margin-top:16px"><button id="sG">Y aller</button><button id="sV">Voir sur la carte</button><a class="btn" id="sS" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${+s.lat},${+s.lng}">Street View</a></div><div class="row" style="margin-top:8px"><button class="go" id="sP">Carte de partage</button></div><div class="row" style="margin-top:8px"><button id="sE">Modifier</button><button id="sD" class="warn">Supprimer</button></div>`,null,()=>urls.forEach(URL.revokeObjectURL));
   $('#sV').onclick=()=>{closeSheet();show('map');follow=false;$('#bLoc').classList.remove('on');map.setView(s,17)};
-  $('#sE').onclick=()=>form(s);$('#sP').onclick=()=>shareCard(s);
+  $('#sE').onclick=()=>form(s);$('#sP').onclick=()=>shareCard(s);$('#sG').onclick=()=>goTo(s);
   $('#sD').onclick=async()=>{if(!confirm('Supprimer cet endroit, avec ses photos et ses notes vocales ?'))return;await tx(['spots','media'],t=>{(s.media||[]).forEach(id=>t.objectStore('media').delete(id));t.objectStore('spots').delete(s.id)});spots=spots.filter(x=>x.id!==s.id);closeSheet(true);refresh()};
 }
 
