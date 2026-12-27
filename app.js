@@ -1,5 +1,5 @@
 'use strict';
-const VERSION=13;
+const VERSION=14;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -102,6 +102,7 @@ async function shrink(file,max,q){
 const toBuf=(c,q)=>new Promise((ok,ko)=>c.toBlob(async b=>b?ok(await b.arrayBuffer()):ko(new Error('photo illisible')),'image/jpeg',q));
 const blobUrl=m=>URL.createObjectURL(new Blob([m.buf],{type:m.type}));
 const ESP={'Eau douce':['Ablette','Anguille','Aspe','Barbeau','Black-bass','Brème','Brochet','Carassin','Carpe','Chevesne','Gardon','Goujon','Hotu','Ide mélanote','Ombre commun','Omble chevalier','Perche','Perche soleil','Poisson-chat','Rotengle','Sandre','Saumon','Silure','Tanche','Truite arc-en-ciel','Truite de mer','Truite fario','Vandoise'],'Mer':['Bar','Barracuda','Bonite','Chinchard','Congre','Daurade royale','Denti','Dorade grise','Lieu jaune','Maigre','Maquereau','Merlan','Mulet','Orphie','Pagre','Raie','Rouget','Sar','Seiche','Sole','Thon rouge','Vieille']};
+const fishOf=s=>s.type==='spot'&&Array.isArray(s.fish)?s.fish:[];
 const espKnown=x=>Object.values(ESP).flat().includes(x);
 const espOpts=v=>`<option value="">Choisir…</option>${Object.entries(ESP).map(([g,l])=>`<optgroup label="${g}">${l.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</optgroup>`).join('')}<option value="*"${v&&!espKnown(v)?' selected':''}>Autre espèce…</option>`;
 // roulette : une valeur par cran de 40 px, calée par le défilement natif
@@ -119,18 +120,26 @@ async function form(s){
   sheet(head(isNew?'Nouvel endroit':'Modifier',`${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`)+`
   <div class="chips" id="fT">${Object.entries(TYPES).map(([k,[n]])=>`<button data-t="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${glyph(k,'currentColor','var(--hole)')}</svg>${n}</button>`).join('')}</div>
   <label for="fN" style="margin-top:0">Nom</label><input id="fN" value="${esc(s.name)}" placeholder="Le vieux saule" autocomplete="off">
+  <div id="fB"><label for="fA">Espèces présentes</label><select id="fA">${espOpts('').replace('Choisir…','Ajouter une espèce…')}</select><div class="row" id="fAx" style="margin-top:8px" hidden><input id="fA2" placeholder="Nom de l’espèce" aria-label="Autre espèce présente" autocomplete="off" style="flex:1 1 0;width:auto"><button id="fA3" style="flex:none">Ajouter</button></div><div class="tags" id="fTg"></div></div>
   <div id="fP"><label for="fE">Espèce</label><select id="fE">${espOpts(s.species)}</select><input id="fE2" value="${esc(s.species)}" placeholder="Nom de l’espèce" aria-label="Autre espèce" autocomplete="off" style="margin-top:8px">
   <div class="wheels"><div><label id="lS"></label><div class="wh" id="wS"></div></div><div><label id="lW"></label><div class="wrow"><div class="wh" id="wK"></div><div class="wh" id="wG"></div></div></div></div>
   <label for="fL">Leurre ou appât</label><input id="fL" value="${esc(s.lure)}" autocomplete="off"></div>
   <label for="fC">Commentaire</label><textarea id="fC" rows="3" placeholder="Profondeur, courant, obstacles…">${esc(s.note)}</textarea>
   <div class="media"><label class="file">${'<span style="display:flex;gap:8px">'+ic(I.cam)+'Photo</span>'}<input id="fF" type="file" accept="image/*" multiple aria-label="Ajouter une photo"></label><button id="fR"></button></div>
   <div id="fM"></div><button class="go save" id="fOk">Enregistrer</button>`,()=>dirty||rec,()=>{closed=true;stopRec();urls.forEach(URL.revokeObjectURL)});
-  const type=()=>{document.querySelectorAll('#fT button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===s.type));$('#fP').hidden=s.type!=='prise';if(s.type==='prise')[wS,wK,wG].forEach(w=>w.show())};
+  const type=()=>{document.querySelectorAll('#fT button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===s.type));$('#fP').hidden=s.type!=='prise';$('#fB').hidden=s.type!=='spot';if(s.type==='prise')[wS,wK,wG].forEach(w=>w.show())};
   const num0=v=>parseFloat(String(v||'').replace(',','.'))||0,g0=Math.round(num0(s.weight)*100)*10;let size=s.size||'',weight=s.weight||'';
   const lab=()=>{$('#lS').textContent='Taille : '+(size?size+' cm':'non notée');$('#lW').textContent='Poids : '+(weight?weight+' kg':'non noté')};
   const wS=wheel($('#wS'),301,1,'cm',Math.round(num0(s.size)),()=>{size=wS.v?String(wS.v):'';dirty=true;lab()});
   const onW=()=>{const g=wK.v*1000+wG.v;weight=g?String(g/1000).replace('.',','):'';dirty=true;lab()};
   const wK=wheel($('#wK'),151,1,'kg',Math.floor(g0/1000),onW),wG=wheel($('#wG'),100,10,'g',g0%1000/10,onW);lab();type();
+  const fish=[...(Array.isArray(s.fish)?s.fish:[])];
+  const tags=()=>$('#fTg').innerHTML=fish.map((x,i)=>`<button data-i="${i}" aria-label="Retirer ${esc(x)}">${esc(x)}${ic(I.x)}</button>`).join('');tags();
+  const addFish=x=>{x=x.trim();if(!x)return;if(fish.some(y=>y.toLowerCase()===x.toLowerCase()))return toast(x+' : déjà dans la liste');fish.push(x);dirty=true;tags()};
+  const addOther=()=>{addFish($('#fA2').value);$('#fA2').value='';$('#fAx').hidden=true};
+  $('#fA').onchange=e=>{const x=e.target.value;e.target.value='';$('#fAx').hidden=x!=='*';if(x==='*')$('#fA2').focus();else addFish(x)};
+  $('#fA3').onclick=addOther;$('#fA2').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addOther()}};
+  $('#fTg').onclick=e=>{const b=e.target.closest('[data-i]');if(b){fish.splice(+b.dataset.i,1);dirty=true;tags()}};
   const esp=()=>$('#fE2').hidden=$('#fE').value!=='*';esp();$('#fE').onchange=()=>{esp();if($('#fE').value==='*'){if(espKnown($('#fE2').value))$('#fE2').value='';$('#fE2').focus()}};
   $('#fT').onclick=e=>{const b=e.target.closest('button');if(b){s.type=b.dataset.t;type()}};
   $('#sheet').oninput=()=>dirty=true;
@@ -158,6 +167,7 @@ async function form(s){
     try{
       if(rec){stopRec();await recDone}
       const v=i=>$(i).value.trim(),old=s.media||[],o={id:s.id||uid(),t:stamp,lat:s.lat,lng:s.lng,type:s.type,name:v('#fN'),note:v('#fC'),media:media.map(m=>m.id),thumb:media.find(m=>m.thumb)?.thumb||'',voice:media.some(m=>m.type.startsWith('audio')),wx:s.wx||null,runId:s.runId||(isNew&&run?.id)||null};
+      if(s.type==='spot'){if($('#fA2').value.trim())addOther();o.fish=fish}
       if(s.type==='prise')Object.assign(o,{species:v('#fE')==='*'?v('#fE2'):v('#fE'),size,weight,lure:v('#fL')});
       await tx(['spots','media'],t=>{const M=t.objectStore('media');media.forEach(m=>M.put(m));old.filter(id=>!o.media.includes(id)).forEach(id=>M.delete(id));t.objectStore('spots').put(o)});
       spots=spots.filter(x=>x.id!==o.id).concat(o);closeSheet(true);refresh();toast('Enregistré');
@@ -167,7 +177,7 @@ async function form(s){
 }
 async function openSpot(s){
   const media=(await Promise.all((s.media||[]).map(id=>get('media',id)))).filter(Boolean),urls=media.map(blobUrl),T=TYPES[s.type]||TYPES.spot;
-  const facts=[s.species,s.size&&s.size+' cm',s.weight&&s.weight+' kg',s.lure].filter(Boolean).join(' · ');
+  const facts=[...fishOf(s),s.species,s.size&&s.size+' cm',s.weight&&s.weight+' kg',s.lure].filter(Boolean).join(' · ');
   sheet(head(esc(s.name||s.species||T[0]),`${T[0]}, ${fmtDate(s.t)}${pos?', à '+fmtD(map.distance(pos,s)):''}`)+
   `<div class="pics big">${media.map((m,i)=>m.type.startsWith('image')?`<div><img src="${urls[i]}" alt="Photo de l’endroit"></div>`:'').join('')}</div>${facts?`<h3 style="margin-top:14px">${esc(facts)}</h3>`:''}
   ${s.note?`<p style="white-space:pre-wrap">${esc(s.note)}</p>`:''}${media.map((m,i)=>m.type.startsWith('audio')?`<audio controls src="${urls[i]}"></audio>`:'').join('')}
@@ -274,9 +284,9 @@ function pLog(){
   <h2>Sauvegarde</h2><p class="mute">Tout est stocké uniquement sur ce téléphone. Exporte de temps en temps pour ne rien perdre.</p><div class="row"><button id="lE">Exporter</button><label class="btn file">Importer<input id="lI" type="file" accept=".json,application/json" aria-label="Importer une sauvegarde"></label></div><p class="mute" style="margin-top:24px">Touche, version ${VERSION}</p>`;
   const list=()=>{const near=NEAR.includes(filt)&&pos,dm=near?new Map(spots.map(s=>[s.id,map.distance(pos,s)])):null;listAt=near?{lat:pos.lat,lng:pos.lng}:null;
     if($('#lN'))$('#lN').textContent=near?'Du plus proche au plus loin de toi':'En attente du GPS, triés par date';
-    const k=q.toLowerCase(),L=spots.filter(s=>(!filt||s.type===filt)&&[s.name,s.note,s.species,s.lure].join(' ').toLowerCase().includes(k)).sort((a,b)=>{if(near)return dm.get(a.id)-dm.get(b.id);if(filt!=='prise')return b.t-a.t;if(srt.k==='t')return(a.t-b.t)*srt.d;
+    const k=q.toLowerCase(),L=spots.filter(s=>(!filt||s.type===filt)&&[s.name,s.note,s.species,s.lure,...fishOf(s)].join(' ').toLowerCase().includes(k)).sort((a,b)=>{if(near)return dm.get(a.id)-dm.get(b.id);if(filt!=='prise')return b.t-a.t;if(srt.k==='t')return(a.t-b.t)*srt.d;
       const x=n(a[srt.k]),y=n(b[srt.k]);return !x||!y?(y?1:0)-(x?1:0)||b.t-a.t:(x-y)*srt.d||b.t-a.t});
-    $('#lL').innerHTML=L.map(s=>`<button class="item" data-s="${esc(s.id)}">${/^data:image\/jpeg;base64,[\w+/=]+$/.test(s.thumb)?`<img src="${s.thumb}" alt="">`:`<span class="ph">${pin(s.type).options.html}</span>`}<div><h3>${esc(s.name||s.species||TYPES[s.type]?.[0])}</h3><p class="mute">${esc([s.name&&s.species,s.size&&s.size+' cm',s.weight&&s.weight+' kg',s.note].filter(Boolean).join(' · ')||TYPES[s.type]?.[0])}</p><p class="mute">${near?`<b style="color:var(--ink)">à ${fmtD(dm.get(s.id))}</b>, `:''}${fmtDate(s.t)}</p></div>${s.voice?ic(I.mic):''}</button>`).join('')||`<div class="empty"><h3>${spots.length?'Rien ne correspond':'Ton carnet est vide'}</h3><p>${spots.length?'Essaie un autre mot ou un autre filtre.':'Touche Marquer au bord de l’eau pour garder ton premier endroit.'}</p></div>`};list();relist=list;
+    $('#lL').innerHTML=L.map(s=>`<button class="item" data-s="${esc(s.id)}">${/^data:image\/jpeg;base64,[\w+/=]+$/.test(s.thumb)?`<img src="${s.thumb}" alt="">`:`<span class="ph">${pin(s.type).options.html}</span>`}<div><h3>${esc(s.name||s.species||TYPES[s.type]?.[0])}</h3><p class="mute">${esc([fishOf(s).join(', '),s.name&&s.species,s.size&&s.size+' cm',s.weight&&s.weight+' kg',s.note].filter(Boolean).join(' · ')||TYPES[s.type]?.[0])}</p><p class="mute">${near?`<b style="color:var(--ink)">à ${fmtD(dm.get(s.id))}</b>, `:''}${fmtDate(s.t)}</p></div>${s.voice?ic(I.mic):''}</button>`).join('')||`<div class="empty"><h3>${spots.length?'Rien ne correspond':'Ton carnet est vide'}</h3><p>${spots.length?'Essaie un autre mot ou un autre filtre.':'Touche Marquer au bord de l’eau pour garder ton premier endroit.'}</p></div>`};list();relist=list;
   $('#lQ').oninput=e=>{q=e.target.value;list()};$('#lF').onclick=e=>{const b=e.target.closest('button');if(b){filt=b.dataset.f;pLog()}};
   if($('#lS2'))$('#lS2').onclick=e=>{const b=e.target.closest('button');if(b){const k=b.dataset.k;srt=k===srt.k?{k,d:-srt.d}:{k,d:-1};ls('sort',srt);pLog()}};
   $('#lL').onclick=e=>{const b=e.target.closest('[data-s]');if(b)openSpot(spots.find(s=>s.id===b.dataset.s))};$('#lE').onclick=doExport;$('#lI').onchange=e=>e.target.files[0]&&doImport(e.target.files[0]);
