@@ -312,6 +312,10 @@ async function pMeteo(){
   <p class="mute">Coup du matin autour de ${hm(sr-36e5)} à ${hm(sr+36e5)}, coup du soir ${hm(ss-36e5)} à ${hm(ss+36e5)}. C’est un repère d’une heure avant et après le soleil, pas une promesse.</p><p class="mute">Météo : <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo.com</a></p>`;
 }
 
+/* ---------- pas de zoom de page : seule la carte zoome (Leaflet gère le pincement lui-même) ---------- */
+for(const t of['gesturestart','gesturechange','gestureend'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!e.target.closest?.('#map')&&e.cancelable)e.preventDefault()},{passive:false});
+
 /* ---------- démarrage ---------- */
 async function load(){[spots,routes,runs]=await Promise.all(['spots','routes','runs'].map(all))}
 load().then(()=>{refresh();const r=ls('run');if(r){run=r;resume();toast('Sortie reprise où elle en était')}}).catch(fail);

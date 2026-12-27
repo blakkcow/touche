@@ -1,9 +1,10 @@
 :root{color-scheme:light dark;--water:#0f3d3a;--float:#d9341f;--bg:light-dark(#fff,#0d2422);--ink:light-dark(#10211f,#eef5f3);--soft:light-dark(#e6efec,#1a3835);--mute:light-dark(#50645f,#a5bcb6);--line:light-dark(#d2dfdb,#2a4a46);--act:light-dark(#0f3d3a,#d5eee6);--onact:light-dark(#fff,#0d2422);--red:light-dark(#b92713,#ff8a75);--nav:calc(64px + env(safe-area-inset-bottom))}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+html,body,#page,#sheet,nav,#panel,#top,#side{touch-action:pan-x pan-y}
 html,body{position:fixed;inset:0;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,-apple-system,system-ui,sans-serif}
 button,input,textarea,select{font:inherit;color:inherit}
-button{border:0;background:var(--soft);border-radius:14px;min-height:46px;padding:0 16px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button{border:0;background:var(--soft);border-radius:14px;min-height:46px;padding:0 16px;font-weight:600;cursor:pointer;touch-action:pan-x pan-y}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.wh:focus-visible{outline:3px solid #2f8fd8;outline-offset:2px}
 button.go{background:var(--act);color:var(--onact)}button.warn{color:var(--red)}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
