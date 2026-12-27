@@ -1,5 +1,5 @@
 'use strict';
-const VERSION=14;
+const VERSION=15;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -166,7 +166,7 @@ async function form(s){
     const ok=$('#fOk');ok.disabled=true;
     try{
       if(rec){stopRec();await recDone}
-      const v=i=>$(i).value.trim(),old=s.media||[],o={id:s.id||uid(),t:stamp,lat:s.lat,lng:s.lng,type:s.type,name:v('#fN'),note:v('#fC'),media:media.map(m=>m.id),thumb:media.find(m=>m.thumb)?.thumb||'',voice:media.some(m=>m.type.startsWith('audio')),wx:s.wx||null,runId:s.runId||(isNew&&run?.id)||null};
+      const v=i=>$(i).value.trim(),old=s.media||[],o={id:s.id||uid(),t:stamp,lat:s.lat,lng:s.lng,type:s.type,name:v('#fN'),note:v('#fC'),media:media.map(m=>m.id),thumb:media.find(m=>m.thumb)?.thumb||'',voice:media.some(m=>m.type.startsWith('audio')),wx:s.wx||null,addr:s.addr||'',runId:s.runId||(isNew&&run?.id)||null};
       if(s.type==='spot'){if($('#fA2').value.trim())addOther();o.fish=fish}
       if(s.type==='prise')Object.assign(o,{species:v('#fE')==='*'?v('#fE2'):v('#fE'),size,weight,lure:v('#fL')});
       await tx(['spots','media'],t=>{const M=t.objectStore('media');media.forEach(m=>M.put(m));old.filter(id=>!o.media.includes(id)).forEach(id=>M.delete(id));t.objectStore('spots').put(o)});
@@ -182,10 +182,72 @@ async function openSpot(s){
   `<div class="pics big">${media.map((m,i)=>m.type.startsWith('image')?`<div><img src="${urls[i]}" alt="Photo de l’endroit"></div>`:'').join('')}</div>${facts?`<h3 style="margin-top:14px">${esc(facts)}</h3>`:''}
   ${s.note?`<p style="white-space:pre-wrap">${esc(s.note)}</p>`:''}${media.map((m,i)=>m.type.startsWith('audio')?`<audio controls src="${urls[i]}"></audio>`:'').join('')}
   ${s.wx?`<p class="mute">Au moment du marquage : ${esc(s.wx.t)} °C, vent ${esc(s.wx.w)} km/h ${esc(s.wx.d)}, ${esc(s.wx.p)} hPa (${esc(s.wx.tr)})</p>`:''}
-  <div class="row" style="margin-top:16px"><a class="btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${+s.lat},${+s.lng}">Y aller</a><button id="sV">Voir sur la carte</button><a class="btn" id="sS" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${+s.lat},${+s.lng}">Street View</a></div><div class="row" style="margin-top:8px"><button id="sE">Modifier</button><button id="sD" class="warn">Supprimer</button></div>`,null,()=>urls.forEach(URL.revokeObjectURL));
+  <div class="row" style="margin-top:16px"><a class="btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${+s.lat},${+s.lng}">Y aller</a><button id="sV">Voir sur la carte</button><a class="btn" id="sS" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${+s.lat},${+s.lng}">Street View</a></div><div class="row" style="margin-top:8px"><button class="go" id="sP">Partager en image</button></div><div class="row" style="margin-top:8px"><button id="sE">Modifier</button><button id="sD" class="warn">Supprimer</button></div>`,null,()=>urls.forEach(URL.revokeObjectURL));
   $('#sV').onclick=()=>{closeSheet();show('map');follow=false;$('#bLoc').classList.remove('on');map.setView(s,17)};
-  $('#sE').onclick=()=>form(s);
+  $('#sE').onclick=()=>form(s);$('#sP').onclick=()=>shareCard(s);
   $('#sD').onclick=async()=>{if(!confirm('Supprimer cet endroit, avec ses photos et ses notes vocales ?'))return;await tx(['spots','media'],t=>{(s.media||[]).forEach(id=>t.objectStore('media').delete(id));t.objectStore('spots').delete(s.id)});spots=spots.filter(x=>x.id!==s.id);closeSheet(true);refresh()};
+}
+
+/* ---------- image à partager ---------- */
+const timed=(u,ms=6000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(u,{signal:c.signal}).finally(()=>clearTimeout(t))};
+// adresse la plus proche (IGN), sinon la commune ; gardée avec l'endroit pour marcher ensuite hors ligne
+async function address(s){
+  if(s.addr)return s.addr;let a='';const la=(+s.lat).toFixed(6),lo=(+s.lng).toFixed(6);
+  try{const f=(await(await timed(`https://data.geopf.fr/geocodage/reverse?lon=${lo}&lat=${la}&limit=1`)).json()).features?.[0];if(f?.properties?.label)a=(f.properties.distance>60?'Près de ':'')+f.properties.label}catch{}
+  if(!a)try{const c=(await(await timed(`https://geo.api.gouv.fr/communes?lat=${la}&lon=${lo}&fields=nom,codeDepartement&format=json`)).json())[0];if(c)a=`${c.nom} (${c.codeDepartement})`}catch{}
+  if(a){const live=spots.find(x=>x.id===s.id);if(live){live.addr=a;put('spots',live).catch(()=>{})}s.addr=a}return a;
+}
+const loadImg=(src,cors)=>new Promise((ok,ko)=>{const i=new Image();if(cors)i.crossOrigin='anonymous';const t=setTimeout(()=>ko(new Error('délai dépassé')),8000);i.onload=()=>{clearTimeout(t);ok(i)};i.onerror=()=>{clearTimeout(t);ko(new Error('image illisible'))};i.src=src});
+async function mapCanvas(s,w,h){
+  const z=16,k=1.6,n=2**z,wx=(+s.lng+180)/360*n,sn=Math.sin(s.lat*Math.PI/180),wy=(.5-Math.log((1+sn)/(1-sn))/(4*Math.PI))*n,T=256*k,c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d'),cx=w/2,cy=h*.56;g.fillStyle='#d5e3de';g.fillRect(0,0,w,h);const jobs=[];
+  for(let x=Math.floor(wx-cx/T);x<=Math.floor(wx+(w-cx)/T);x++)for(let y=Math.floor(wy-cy/T);y<=Math.floor(wy+(h-cy)/T);y++)
+    jobs.push(loadImg(L.Util.template(LAY[li][1],{x,y,z}),1).then(i=>g.drawImage(i,Math.round(cx+(x-wx)*T),Math.round(cy+(y-wy)*T),Math.ceil(T)+1,Math.ceil(T)+1)));
+  const ok=(await Promise.allSettled(jobs)).some(r=>r.status==='fulfilled');
+  if(!ok){g.fillStyle='#50645f';g.font='600 30px -apple-system,system-ui,sans-serif';g.textAlign='center';g.fillText('Carte indisponible sans réseau',cx,h*.2)}
+  g.drawImage(await icon(s.type,3),cx-60,cy-144,120,150);
+  g.font='22px -apple-system,system-ui,sans-serif';g.textAlign='left';const at=LAY[li][2],aw=g.measureText(at).width;g.fillStyle='#ffffffd9';g.fillRect(0,h-34,aw+20,34);g.fillStyle='#10211f';g.fillText(at,10,h-10);return c;
+}
+const icon=(t,k)=>loadImg('data:image/svg+xml,'+encodeURIComponent(pin(t).options.html.replace('<svg width="40" height="50"',`<svg xmlns="http://www.w3.org/2000/svg" width="${40*k}" height="${50*k}"`)));
+const placeLink=s=>`https://www.google.com/maps/search/?api=1&query=${(+s.lat).toFixed(6)},${(+s.lng).toFixed(6)}`;
+async function makeCard(s,withPos){
+  const W=1080,P=56,IN=W-2*P,c=document.createElement('canvas');c.width=W;c.height=4200;const g=c.getContext('2d'),F=(w,z)=>g.font=`${w} ${z}px ui-rounded,-apple-system,system-ui,sans-serif`,T=TYPES[s.type]||TYPES.spot;
+  const wrap=(t,max,lines)=>{const out=[];for(const para of String(t).split('\n')){let l='';for(let w of para.split(/\s+/)){while(g.measureText(w).width>max){let n=w.length;while(n>1&&g.measureText(w.slice(0,n)).width>max)n--;if(l){out.push(l);l=''}out.push(w.slice(0,n));w=w.slice(n)}const x=l?l+' '+w:w;if(g.measureText(x).width>max){out.push(l);l=w}else l=x}out.push(l)}
+    if(out.length>lines){let e=out[lines-1];while(e&&g.measureText(e+'…').width>max)e=e.slice(0,-1);out.length=lines;out[lines-1]=e.trimEnd()+'…'}return out};
+  const box=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+  const cover=(i,x,y,w,h)=>{const k=Math.max(w/i.width,h/i.height),sw=w/k,sh=h/k;g.drawImage(i,(i.width-sw)/2,(i.height-sh)/2,sw,sh,x,y,w,h)};
+  g.fillStyle='#0f3d3a';g.fillRect(0,0,W,c.height);let y=0;
+  const ph=[];for(const id of s.media||[]){if(ph.length>3)break;const m=await get('media',id).catch(()=>null);if(!m?.type.startsWith('image'))continue;const u=blobUrl(m);try{ph.push(await loadImg(u))}catch{}finally{URL.revokeObjectURL(u)}}
+  if(ph[0]){const h=Math.round(Math.max(620,Math.min(1080,W*ph[0].height/ph[0].width)));cover(ph[0],0,0,W,h);y=h;
+    const r=ph.slice(1),gw=(W-8*(r.length-1))/r.length;if(r.length){y+=8;r.forEach((i,k)=>cover(i,k*(gw+8),y,gw,300));y+=300}
+    g.drawImage(await icon(s.type,4),P,y-96,128,160);y+=130}
+  else{g.fillStyle=T[1];g.fillRect(0,0,W,300);g.drawImage(await loadImg('data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 24 24">${glyph(s.type,'#fff',T[1])}</svg>`)),P,50,200,200);y=390}
+  const text=(t,w,z,col,lines=1,gap=1.3,max=IN)=>{F(w,z);g.fillStyle=col;g.textAlign='left';for(const l of wrap(t,max,lines)){g.fillText(l,P,y);y+=z*gap}};
+  const title=s.name||s.species||T[0];text(title,800,78,'#fff',3,1.12);
+  y-=14;text([title===T[0]?'':T[0],fmtDate(s.t)].filter(Boolean).join(', '),500,34,'#cfe6e0');
+  if(s.type==='prise'){const fig=[[s.name&&s.species,''],[s.size&&s.size+' cm','taille'],[s.weight&&s.weight+' kg','poids']].filter(f=>f[0]);
+    if(fig[0]?.[1]===''){y+=44;text(fig.shift()[0],700,50,'#fff',2,1.15);y-=14}
+    if(fig.length){y+=82;fig.forEach(([v,l],i)=>{const x=P+i*IN/2;F(800,92);g.fillStyle='#fff';g.fillText(v,x,y);F(500,32);g.fillStyle='#cfe6e0';g.fillText(l,x,y+46)});y+=78}
+    if(s.lure){y+=36;text('Leurre ou appât : '+s.lure,600,36,'#fff',2)}}
+  const fish=fishOf(s);if(fish.length){y+=6;F(700,36);let x=P;for(let f of fish){while(g.measureText(f).width>IN-56)f=f.slice(0,-2)+'…';const w=g.measureText(f).width+56;if(x+w>W-P){x=P;y+=82}g.fillStyle='#fff';box(x,y,w,68,34);g.fill();g.fillStyle='#0f3d3a';g.fillText(f,x+28,y+47);x+=w+14}y+=112}
+  if(s.note){y+=26;text(s.note,500,38,'#fff',7)}
+  if(s.wx){y+=14;text(`${s.wx.t} °C, vent ${s.wx.w} km/h ${s.wx.d}, ${s.wx.p} hPa`,500,34,'#cfe6e0')}
+  if(withPos){const[mc,ad]=await Promise.all([mapCanvas(s,IN,480),address(s)]);y+=6;g.save();box(P,y,IN,480,32);g.clip();g.drawImage(mc,P,y);g.restore();y+=480+28;
+    const q=qrcode(0,'M');q.addData(placeLink(s));q.make();const m=q.getModuleCount(),u=Math.floor(260/(m+8)),S=u*(m+8),qx=W-P-S,top=y;g.fillStyle='#fff';g.fillRect(qx,top,S,S);g.fillStyle='#000';for(let a=0;a<m;a++)for(let b=0;b<m;b++)if(q.isDark(a,b))g.fillRect(qx+(b+4)*u,top+(a+4)*u,u,u);
+    y+=44;const mw=IN-S-36;if(ad)text(ad,700,40,'#fff',3,1.25,mw);text(`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)}`,500,34,'#cfe6e0',1,1.3,mw);text('Scanne le code pour ouvrir l’endroit',500,30,'#cfe6e0',2,1.3,mw);y=Math.max(y,top+S+34)}
+  y+=20;F(700,30);g.fillStyle='#cfe6e0';g.textAlign='right';g.fillText('Touche, carnet de pêche',W-P,y+10);y+=56;
+  const o=document.createElement('canvas');o.width=W;o.height=Math.min(c.height,Math.round(y));o.getContext('2d').drawImage(c,0,0);c.width=c.height=0;
+  const b=await new Promise((ok,ko)=>o.toBlob(b=>b?ok(b):ko(new Error('image impossible à créer')),'image/jpeg',.9));o.width=o.height=0;
+  return new File([b],((s.name||s.species||T[0]).replace(/[^\p{L}\d _-]/gu,'').trim()||'endroit')+'.jpg',{type:'image/jpeg'});
+}
+function shareCard(s){
+  let url='',job=0,file=null,open=true;
+  sheet(head('Partager en image')+`<div class="srt" id="cP" style="grid-template-columns:1fr 1fr;margin-top:12px"><button data-w="1">Avec la position</button><button data-w="">Sans la position</button></div><p class="mute" id="cH" style="margin:8px 0"></p><div id="cI" aria-live="polite"></div><button class="go save" id="cS" disabled>Partager l’image</button><button class="save" id="cL" style="margin-top:8px">Copier le lien vers l’endroit</button>`,null,()=>{open=false;URL.revokeObjectURL(url)});
+  const draw=async w=>{const me=++job;file=null;$('#cS').disabled=true;document.querySelectorAll('#cP button').forEach(b=>b.setAttribute('aria-pressed',!!b.dataset.w===w));
+    $('#cL').hidden=!w;$('#cH').textContent=w?'La carte, l’adresse, les coordonnées et un QR code seront visibles.':'Pour montrer sans donner ton coin. Vérifie que la photo, le nom et le commentaire ne le trahissent pas.';$('#cI').innerHTML='<p>Création de l’image…</p>';
+    try{const f=await makeCard(s,w);if(!open||me!==job)return;file=f;URL.revokeObjectURL(url);url=URL.createObjectURL(f);$('#cI').innerHTML=`<img src="${url}" alt="Aperçu de l’image à partager">`;$('#cS').disabled=false}
+    catch(e){if(open&&me===job){$('#cI').innerHTML='<p>Je n’ai pas pu créer l’image.</p>';fail(e)}}};
+  $('#cP').onclick=e=>{const b=e.target.closest('button');if(b)draw(!!b.dataset.w)};$('#cL').onclick=()=>navigator.clipboard.writeText(placeLink(s)).then(()=>toast('Lien copié, colle-le dans un message'),()=>toast(placeLink(s),9000));$('#cS').onclick=()=>file&&sendFile(file).catch(fail);draw(true);
 }
 
 /* ---------- circuits ---------- */

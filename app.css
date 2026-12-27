@@ -69,3 +69,4 @@ select{appearance:none;-webkit-appearance:none;padding-right:40px!important;back
 #turn{display:none;position:absolute;inset:0;z-index:1000;background:var(--water);color:#fff;touch-action:none;text-align:center;font-size:16px}#turn b{font-size:24px}
 @media(orientation:landscape) and (max-height:500px) and (min-width:560px) and (pointer:coarse){#turn{display:grid;justify-items:center;align-content:center;gap:8px}}
 .tags{display:flex;flex-wrap:wrap;gap:8px}.tags:not(:empty){margin-top:10px}.tags button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px 0 16px;border-radius:99px;background:var(--act);color:var(--onact);font-size:15px}.tags svg.i{width:18px;height:18px}
+#cI img{width:100%;border-radius:16px;display:block}
