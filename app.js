@@ -1,5 +1,5 @@
 'use strict';
-const VERSION=21;
+const VERSION=22;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -79,7 +79,7 @@ function show(p){cur=p;document.querySelectorAll('nav [data-p]').forEach(b=>b.cl
 const refresh=()=>{drawSpots();if(cur==='log')pLog();if(cur==='routes')pRoutes()};
 let mode='idle',sheetGuard=null,sheetEnd=null;
 function panel(h){const p=$('#panel');p.hidden=!h;p.innerHTML=h||'';document.body.classList.toggle('panel',!!h)}
-function sheet(h,guard,end){closeSheet(true);const s=$('#sheet');s.innerHTML=h;s.hidden=$('#shade').hidden=false;s.scrollTop=0;sheetGuard=guard;sheetEnd=end;const x=s.querySelector('.close');if(x)x.onclick=()=>closeSheet()}
+function sheet(h,guard,end,fit){closeSheet(true);const s=$('#sheet');s.className=fit||'';s.innerHTML=h;s.hidden=$('#shade').hidden=false;s.scrollTop=0;sheetGuard=guard;sheetEnd=end;const x=s.querySelector('.close');if(x)x.onclick=()=>closeSheet()}
 function closeSheet(force){if(!force&&sheetGuard?.()&&!confirm('Fermer sans enregistrer ?'))return;const e=sheetEnd;sheetGuard=sheetEnd=null;$('#sheet').hidden=$('#shade').hidden=true;$('#sheet').innerHTML='';e?.()}
 $('#shade').onclick=()=>closeSheet();
 const head=(t,s='')=>`<header><div><h2>${t}</h2><div class="mute">${s}</div></div><button class="close" aria-label="Fermer">${ic(I.x)}</button></header>`;
@@ -118,16 +118,16 @@ async function form(s){
   const isNew=!s.id,stamp=s.t||Date.now();s={type:'spot',media:[],...s};
   let media=(await Promise.all((s.media||[]).map(id=>get('media',id)))).filter(Boolean),dirty=false,rec=null,stream=null,timer,urls=[],closed=false,busy=0;
   sheet(head(isNew?'Nouvel endroit':'Modifier',`${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`)+`
-  <div class="chips" id="fT">${Object.entries(TYPES).map(([k,[n]])=>`<button data-t="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${glyph(k,'currentColor','var(--hole)')}</svg>${n}</button>`).join('')}</div>
-  <label for="fN" style="margin-top:0">Nom</label><input id="fN" value="${esc(s.name)}" placeholder="Le vieux saule" autocomplete="off">
+  <div class="sc"><div class="chips" id="fT">${Object.entries(TYPES).map(([k,[n]])=>`<button data-t="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${glyph(k,'currentColor','var(--hole)')}</svg>${n}</button>`).join('')}</div>
+  <div class="duo" id="fD"><div><label for="fN">Nom</label><input id="fN" value="${esc(s.name)}" placeholder="Le vieux saule" autocomplete="off"></div>
+  <div id="fEb"><label for="fE">Espèce</label><select id="fE">${espOpts(s.species)}</select><input id="fE2" value="${esc(s.species)}" placeholder="Nom de l’espèce" aria-label="Autre espèce" autocomplete="off" style="margin-top:6px"></div></div>
   <div id="fB"><label for="fA">Espèces présentes</label><select id="fA">${espOpts('').replace('Choisir…','Ajouter une espèce…')}</select><div class="row" id="fAx" style="margin-top:8px" hidden><input id="fA2" placeholder="Nom de l’espèce" aria-label="Autre espèce présente" autocomplete="off" style="flex:1 1 0;width:auto"><button id="fA3" style="flex:none">Ajouter</button></div><div class="tags" id="fTg"></div></div>
-  <div id="fP"><label for="fE">Espèce</label><select id="fE">${espOpts(s.species)}</select><input id="fE2" value="${esc(s.species)}" placeholder="Nom de l’espèce" aria-label="Autre espèce" autocomplete="off" style="margin-top:8px">
-  <div class="wheels"><div><label id="lS"></label><div class="wh" id="wS"></div></div><div><label id="lW"></label><div class="wrow"><div class="wh" id="wK"></div><div class="wh" id="wG"></div></div></div></div>
+  <div id="fP"><div class="wheels"><div><label id="lS"></label><div class="wh" id="wS"></div></div><div><label id="lW"></label><div class="wrow"><div class="wh" id="wK"></div><div class="wh" id="wG"></div></div></div></div>
   <label for="fL">Leurre ou appât</label><input id="fL" value="${esc(s.lure)}" autocomplete="off"></div>
-  <label for="fC">Commentaire</label><textarea id="fC" rows="3" placeholder="Profondeur, courant, obstacles…">${esc(s.note)}</textarea>
+  <label for="fC">Commentaire</label><textarea id="fC" rows="2" placeholder="Profondeur, courant, obstacles…">${esc(s.note)}</textarea>
   <div class="media"><label class="file">${'<span style="display:flex;gap:8px">'+ic(I.cam)+'Photo</span>'}<input id="fF" type="file" accept="image/*" multiple aria-label="Ajouter une photo"></label><button id="fR"></button></div>
-  <div id="fM"></div><button class="go save" id="fOk">Enregistrer</button>`,()=>dirty||rec,()=>{closed=true;stopRec();urls.forEach(URL.revokeObjectURL)});
-  const type=()=>{document.querySelectorAll('#fT button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===s.type));$('#fP').hidden=s.type!=='prise';$('#fB').hidden=s.type!=='spot';if(s.type==='prise')[wS,wK,wG].forEach(w=>w.show())};
+  <div id="fM"></div></div><footer><button class="go" id="fOk">Enregistrer</button></footer>`,()=>dirty||rec,()=>{closed=true;stopRec();urls.forEach(URL.revokeObjectURL)},'fit form');
+  const type=()=>{document.querySelectorAll('#fT button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===s.type));$('#fP').hidden=$('#fEb').hidden=s.type!=='prise';$('#fD').classList.toggle('one',s.type!=='prise');$('#fB').hidden=s.type!=='spot';if(s.type==='prise')[wS,wK,wG].forEach(w=>w.show())};
   const num0=v=>parseFloat(String(v||'').replace(',','.'))||0,g0=Math.round(num0(s.weight)*100)*10;let size=s.size||'',weight=s.weight||'';
   const lab=()=>{$('#lS').textContent='Taille : '+(size?size+' cm':'non notée');$('#lW').textContent='Poids : '+(weight?weight+' kg':'non noté')};
   const wS=wheel($('#wS'),301,1,'cm',Math.round(num0(s.size)),()=>{size=wS.v?String(wS.v):'';dirty=true;lab()});
@@ -253,21 +253,18 @@ async function makeCard(s,withPos){
   const room=CH-PHOTO_MIN;let h=0;for(const o of[[400,8,2,3],[360,6,2,3],[320,4,2,2],[300,3,2,2],[270,2,2,2],[250,2,1,1],[230,1,1,1]])if((h=content(...o))<=room)break;
   const k=Math.min(1,room/h),hh=Math.round(h*k),H=CH-hh,o=document.createElement('canvas');o.width=W;o.height=CH;const x=o.getContext('2d');x.fillStyle='#0f3d3a';x.fillRect(0,0,W,CH);
   x.drawImage(c,0,0,W,h,(W-W*k)/2,H,W*k,hh);
-  // photo entière : recadrée si on n'en perd presque rien, sinon posée sur un fond flou d'elle-même
+  // photo toujours plein cadre, recadrée au centre
   const cover=(i,X,Y,w,h)=>{const q=Math.max(w/i.width,h/i.height),sw=w/q,sh=h/q;x.drawImage(i,(i.width-sw)/2,(i.height-sh)/2,sw,sh,X,Y,w,h)};
-  const place=(i,X,Y,w,h)=>{const a=(i.width/i.height)/(w/h);if(Math.min(a,1/a)>.92)return cover(i,X,Y,w,h);
-    const t=document.createElement('canvas');t.width=27;t.height=Math.max(2,Math.round(27*h/w));const q=t.getContext('2d'),z=Math.max(t.width/i.width,t.height/i.height);q.drawImage(i,(t.width-i.width*z)/2,(t.height-i.height*z)/2,i.width*z,i.height*z);
-    x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();x.imageSmoothingQuality='high';x.drawImage(t,X,Y,w,h);x.fillStyle='#0f3d3a66';x.fillRect(X,Y,w,h);const f=Math.min(w/i.width,h/i.height)*1.05,dw=i.width*f,dh=i.height*f;x.drawImage(i,X+(w-dw)/2,Y+(h-dh)/2,dw,dh);x.restore()};
-  if(ph[0]){const r=ph.slice(1),sh=r.length?Math.round(Math.min(260,H*.28)):0,mh=H-sh-(sh?8:0),gw=(W-8*(r.length-1))/r.length;place(ph[0],0,0,W,mh);r.forEach((i,n)=>cover(i,n*(gw+8),mh+8,gw,sh));x.drawImage(pinI,P,H-92,116,145)}
+  if(ph[0]){const r=ph.slice(1),sh=r.length?Math.round(Math.min(260,H*.28)):0,mh=H-sh-(sh?8:0),gw=(W-8*(r.length-1))/r.length;cover(ph[0],0,0,W,mh);r.forEach((i,n)=>cover(i,n*(gw+8),mh+8,gw,sh));x.drawImage(pinI,P,H-92,116,145)}
   else{x.fillStyle=T[1];x.fillRect(0,0,W,H);const z=Math.min(420,H*.6);x.drawImage(await loadImg('data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${z}" height="${z}" viewBox="0 0 24 24">${glyph(s.type,'#fff',T[1])}</svg>`)),(W-z)/2,(H-z)/2,z,z)}
   const b=await new Promise((ok,ko)=>o.toBlob(b=>b?ok(b):ko(new Error('image impossible à créer')),'image/jpeg',.9));c.width=c.height=o.width=o.height=0;
   return new File([b],((s.name||s.species||T[0]).replace(/[^\p{L}\d _-]/gu,'').trim()||'endroit')+'.jpg',{type:'image/jpeg'});
 }
 function shareCard(s){
   let url='',job=0,file=null,open=true;
-  sheet(head('Carte de partage')+`<div class="srt" id="cP" style="grid-template-columns:1fr 1fr;margin-top:12px"><button data-w="1">Avec la position</button><button data-w="">Sans la position</button></div><p class="mute" id="cH" style="margin:8px 0"></p><div id="cI" aria-live="polite"></div><button class="go save" id="cS" disabled>Partager la carte</button><button class="save" id="cL" style="margin-top:8px">Copier le lien vers l’endroit</button>`,null,()=>{open=false;URL.revokeObjectURL(url)});
+  sheet(head('Carte de partage')+`<div class="srt" id="cP" style="grid-template-columns:1fr 1fr;margin-top:12px"><button data-w="1">Avec la position</button><button data-w="">Sans la position</button></div><p class="mute" id="cH" style="margin:8px 0"></p><div id="cI" aria-live="polite"></div><footer class="row"><button class="go" id="cS" disabled>Partager la carte</button><button id="cL">Copier le lien</button></footer>`,null,()=>{open=false;URL.revokeObjectURL(url)},'fit cardv');
   const draw=async w=>{const me=++job;file=null;$('#cS').disabled=true;document.querySelectorAll('#cP button').forEach(b=>b.setAttribute('aria-pressed',!!b.dataset.w===w));
-    $('#cL').hidden=!w;$('#cH').textContent=w?'La carte, l’adresse, les coordonnées et un QR code seront visibles.':'Pour montrer sans donner ton coin. Vérifie que la photo, le nom et le commentaire ne le trahissent pas.';$('#cI').innerHTML='<p>Création de l’image…</p>';
+    $('#cL').hidden=!w;$('#cH').textContent=w?'Plan, adresse, coordonnées et QR code visibles.':'Vérifie que la photo et les textes ne trahissent pas ton coin.';$('#cI').innerHTML='<p>Création de l’image…</p>';
     try{const f=await makeCard(s,w);if(!open||me!==job)return;file=f;URL.revokeObjectURL(url);url=URL.createObjectURL(f);$('#cI').innerHTML=`<img src="${url}" alt="Aperçu de l’image à partager">`;$('#cS').disabled=false}
     catch(e){if(open&&me===job){$('#cI').innerHTML='<p>Je n’ai pas pu créer l’image.</p>';fail(e)}}};
   $('#cP').onclick=e=>{const b=e.target.closest('button');if(b)draw(!!b.dataset.w)};$('#cL').onclick=()=>navigator.clipboard.writeText(placeLink(s)).then(()=>toast('Lien copié, colle-le dans un message'),()=>toast(placeLink(s),9000));$('#cS').onclick=()=>file&&sendFile(file).catch(fail);draw(true);

@@ -77,3 +77,10 @@ select{appearance:none;-webkit-appearance:none;padding-right:40px!important;back
 @keyframes drift{from{transform:translateX(-24px)}to{transform:translateX(34px)}}@keyframes fall{to{transform:translateY(300px)}}@keyframes bolt{0%,91%,95%,100%{opacity:.12}92.500%,96.500%{opacity:.75}}
 @media(prefers-reduced-motion:reduce){.drift,.rain,.snow,.bolt{animation:none}}
 .nav3{display:grid;gap:8px;margin-top:16px}.nav3 a.btn{min-height:58px;font-size:17px}
+/* feuilles qui tiennent à l'écran : le pied reste toujours visible */
+#sheet.fit{display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(12px + env(safe-area-inset-bottom))}#sheet.fit>*{flex:none}
+#sheet.fit .sc{flex:0 1 auto;min-height:0;overflow-y:auto;margin:0 -16px;padding:0 16px 2px;overscroll-behavior:contain}#sheet.fit footer{padding-top:10px}#sheet.fit footer button{min-height:52px}.form footer button{width:100%}
+#sheet.cardv{height:100%}#sheet.cardv #cI{flex:1 1 0;min-height:0;display:grid;place-items:center}#sheet.cardv #cI img{width:auto;max-width:100%;height:100%;max-height:100%;object-fit:contain;border-radius:12px;min-height:0}
+#sheet.form header h2{font-size:21px;margin:0}.form header>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;align-self:center}.form .chips{margin-block:6px 2px}.form label{margin:6px 0 3px;font-size:14px}.form input:not([type=file]),.form select{min-height:46px;padding-block:8px}.form textarea{min-height:0;padding-block:8px;display:block}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.duo.one{grid-template-columns:1fr}
+.form .wh{height:88px;padding:24px 0}.form .media{margin-top:10px}.form .media>*{min-height:46px;margin:0;font-size:16px}.form .pics{margin-top:8px}.form .pics img{height:56px;border-radius:10px}.form .pics button{width:34px;min-height:34px;padding:7px;top:2px;right:2px}.form audio{margin-top:6px;height:40px}
