@@ -1,5 +1,5 @@
 'use strict';
-const VERSION=22;
+const VERSION=23;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -75,7 +75,7 @@ const tabs={map:['Carte',I.map],routes:['Circuits',I.route],log:['Journal',I.log
 document.querySelectorAll('nav [data-p]').forEach(b=>{const[t,i]=tabs[b.dataset.p];b.innerHTML=ic(i)+t;b.onclick=()=>show(b.dataset.p)});
 $('#mark').innerHTML=`<span>${ic(I.plus)}</span>Marquer`;
 let cur='map';
-function show(p){cur=p;document.querySelectorAll('nav [data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===p));const g=$('#page');g.hidden=p==='map';g.scrollTop=0;if(p==='routes')pRoutes();if(p==='log')pLog();if(p==='meteo')pMeteo()}
+function show(p){cur=p;document.querySelectorAll('nav [data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===p));const g=$('#page');g.hidden=p==='map';g.className=p==='routes'?'fix':p==='meteo'?'mt':'';g.onclick=null;g.scrollTop=0;if(p==='routes')pRoutes();if(p==='log')pLog();if(p==='meteo')pMeteo()}
 const refresh=()=>{drawSpots();if(cur==='log')pLog();if(cur==='routes')pRoutes()};
 let mode='idle',sheetGuard=null,sheetEnd=null;
 function panel(h){const p=$('#panel');p.hidden=!h;p.innerHTML=h||'';document.body.classList.toggle('panel',!!h)}
@@ -118,7 +118,7 @@ async function form(s){
   const isNew=!s.id,stamp=s.t||Date.now();s={type:'spot',media:[],...s};
   let media=(await Promise.all((s.media||[]).map(id=>get('media',id)))).filter(Boolean),dirty=false,rec=null,stream=null,timer,urls=[],closed=false,busy=0;
   sheet(head(isNew?'Nouvel endroit':'Modifier',`${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`)+`
-  <div class="sc"><div class="chips" id="fT">${Object.entries(TYPES).map(([k,[n]])=>`<button data-t="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${glyph(k,'currentColor','var(--hole)')}</svg>${n}</button>`).join('')}</div>
+  <div class="sc"><div class="chips" id="fT">${Object.entries(TYPES).map(([k,[n]])=>`<button data-t="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${glyph(k,'currentColor','var(--hole)')}</svg>${k==='acces'?'Parking':n}</button>`).join('')}</div>
   <div class="duo" id="fD"><div><label for="fN">Nom</label><input id="fN" value="${esc(s.name)}" placeholder="Le vieux saule" autocomplete="off"></div>
   <div id="fEb"><label for="fE">Espèce</label><select id="fE">${espOpts(s.species)}</select><input id="fE2" value="${esc(s.species)}" placeholder="Nom de l’espèce" aria-label="Autre espèce" autocomplete="off" style="margin-top:6px"></div></div>
   <div id="fB"><label for="fA">Espèces présentes</label><select id="fA">${espOpts('').replace('Choisir…','Ajouter une espèce…')}</select><div class="row" id="fAx" style="margin-top:8px" hidden><input id="fA2" placeholder="Nom de l’espèce" aria-label="Autre espèce présente" autocomplete="off" style="flex:1 1 0;width:auto"><button id="fA3" style="flex:none">Ajouter</button></div><div class="tags" id="fTg"></div></div>
@@ -186,10 +186,11 @@ async function openSpot(s){
   const media=(await Promise.all((s.media||[]).map(id=>get('media',id)))).filter(Boolean),urls=media.map(blobUrl),T=TYPES[s.type]||TYPES.spot;
   const facts=[...fishOf(s),s.species,s.size&&s.size+' cm',s.weight&&s.weight+' kg',s.lure].filter(Boolean).join(' · ');
   sheet(head(esc(s.name||s.species||T[0]),`${T[0]}, ${fmtDate(s.t)}${pos?', à '+fmtD(map.distance(pos,s)):''}`)+
-  `<div class="pics big">${media.map((m,i)=>m.type.startsWith('image')?`<div><img src="${urls[i]}" alt="Photo de l’endroit"></div>`:'').join('')}</div>${facts?`<h3 style="margin-top:14px">${esc(facts)}</h3>`:''}
-  ${s.note?`<p style="white-space:pre-wrap">${esc(s.note)}</p>`:''}${media.map((m,i)=>m.type.startsWith('audio')?`<audio controls src="${urls[i]}"></audio>`:'').join('')}
-  ${s.wx?`<p class="mute">Au moment du marquage : ${esc(s.wx.t)} °C, vent ${esc(s.wx.w)} km/h ${esc(s.wx.d)}, ${esc(s.wx.p)} hPa (${esc(s.wx.tr)})</p>`:''}
-  <div class="row" style="margin-top:16px"><button id="sG">Y aller</button><button id="sV">Voir sur la carte</button><a class="btn" id="sS" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${+s.lat},${+s.lng}">Street View</a></div><div class="row" style="margin-top:8px"><button class="go" id="sP">Carte de partage</button></div><div class="row" style="margin-top:8px"><button id="sE">Modifier</button><button id="sD" class="warn">Supprimer</button></div>`,null,()=>urls.forEach(URL.revokeObjectURL));
+  `<div class="sc"><div class="gal">${media.map((m,i)=>m.type.startsWith('image')?`<button data-z="${i}" aria-label="Agrandir la photo"><img src="${urls[i]}" alt="Photo de l’endroit"></button>`:'').join('')}</div>${facts?`<h3 style="margin-top:10px">${esc(facts)}</h3>`:''}
+  ${s.note?`<p style="white-space:pre-wrap;margin:8px 0 0">${esc(s.note)}</p>`:''}${media.map((m,i)=>m.type.startsWith('audio')?`<audio controls src="${urls[i]}"></audio>`:'').join('')}
+  ${s.wx?`<p class="mute" style="margin:8px 0 0">Au moment du marquage : ${esc(s.wx.t)} °C, vent ${esc(s.wx.w)} km/h ${esc(s.wx.d)}, ${esc(s.wx.p)} hPa (${esc(s.wx.tr)})</p>`:''}</div>
+  <footer class="g2"><button id="sG">Y aller</button><button class="go" id="sP">Carte de partage</button><button id="sV">Voir sur la carte</button><a class="btn" id="sS" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${+s.lat},${+s.lng}">Street View</a><button id="sE">Modifier</button><button id="sD" class="warn">Supprimer</button></footer>`,null,()=>{$('#zoom')?.remove();urls.forEach(URL.revokeObjectURL)},'fit');
+  $('#sheet .gal').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=document.createElement('button');z.id='zoom';z.setAttribute('aria-label','Fermer la photo');z.innerHTML=`<img src="${urls[b.dataset.z]}" alt="Photo en grand">`;z.onclick=()=>z.remove();document.body.append(z)};
   $('#sV').onclick=()=>{closeSheet();show('map');follow=false;$('#bLoc').classList.remove('on');map.setView(s,17)};
   $('#sE').onclick=()=>form(s);$('#sP').onclick=()=>shareCard(s);$('#sG').onclick=()=>goTo(s);
   $('#sD').onclick=async()=>{if(!confirm('Supprimer cet endroit, avec ses photos et ses notes vocales ?'))return;await tx(['spots','media'],t=>{(s.media||[]).forEach(id=>t.objectStore('media').delete(id));t.objectStore('spots').delete(s.id)});spots=spots.filter(x=>x.id!==s.id);closeSheet(true);refresh()};
@@ -272,19 +273,30 @@ function shareCard(s){
 
 /* ---------- circuits ---------- */
 let ed=null;
+let rTab='r',rPg=0;
 function pRoutes(){
-  $('#page').innerHTML=`<h1>Circuits</h1>${routes.length?'':`<div class="empty"><h3>Prépare ta sortie</h3><p>Pose tes points sur la carte, dans l’ordre où tu veux les faire. Au bord de l’eau, tu lances le circuit et l’app te guide.</p></div>`}
-  <div class="row" style="margin-bottom:16px"><button class="go" id="rN">Créer un circuit</button><button id="rF">Sortie libre</button></div>
-  ${routes.length?`<h3>Valider un point quand je passe à moins de</h3><div class="chips" id="rR" style="margin-top:8px">${RAD.map(r=>`<button data-r="${r}" aria-pressed="${r===rad}">${r} m</button>`).join('')}</div>`:''}
-  ${[...routes].sort((a,b)=>b.t-a.t).map(r=>`<div class="card"><h3>${esc(r.name)}</h3><div class="mute">${r.pts.length} points, ${fmtD(len(r.pts))}, environ ${fmtT(len(r.pts)/4000*36e5)} de marche</div><div class="row"><button class="go" data-a="go" data-id="${esc(r.id)}">Lancer</button><button data-a="ed" data-id="${esc(r.id)}">Modifier</button><button data-a="kom" data-id="${esc(r.id)}">Ouvrir dans Komoot</button><button data-a="gpx" data-id="${esc(r.id)}">GPX</button><button class="warn" data-a="rm" data-id="${esc(r.id)}">Supprimer</button></div></div>`).join('')}
-  ${runs.length?'<h2>Sorties faites</h2>':''}${[...runs].sort((a,b)=>b.t-a.t).map(r=>`<div class="card"><h3>${esc(r.name)}</h3><div class="mute">${fmtDate(r.t)}, ${fmtD(r.dist)} en ${fmtT(r.end-r.t)}, ${spots.filter(s=>s.runId===r.id).length} endroit(s) marqué(s)</div><div class="row"><button data-a="see" data-id="${esc(r.id)}">Voir la trace</button><button class="warn" data-a="rr" data-id="${esc(r.id)}">Supprimer</button></div></div>`).join('')}`;
-  if($('#rR'))$('#rR').onclick=e=>{const b=e.target.closest('button');if(b){rad=+b.dataset.r;ls('rad',rad);if(run)drawRoute(gRoute,run.pts,run.next);pRoutes()}};$('#rN').onclick=()=>edit();$('#rF').onclick=()=>launch(null);
-  $('#page').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b||cur!=='routes')return;const{a,id}=b.dataset,r=routes.find(x=>x.id===id),n=runs.find(x=>x.id===id);
-    if(a==='go')launch(r);if(a==='ed')edit(r);if(a==='kom'||a==='gpx')(a==='kom'?openFile:sendFile)(new File([gpx(r)],(r.name.replace(/[^\p{L}\d _-]/gu,'').trim()||'circuit')+'.gpx',{type:'application/gpx+xml'}))?.catch(fail);
-    if(a==='rm'&&confirm(`Supprimer le circuit « ${r.name} » ?`)){await del('routes',id);routes=routes.filter(x=>x.id!==id);pRoutes()}
-    if(a==='rr'&&confirm('Supprimer cette sortie ? Les endroits marqués restent.')){await del('runs',id);runs=runs.filter(x=>x.id!==id);pRoutes()}
-    if(a==='see'){if(run)return toast('Termine d’abord la sortie en cours');if(n.track.length<2)return toast('Pas de trace enregistrée');show('map');follow=false;$('#bLoc').classList.remove('on');gRun.clearLayers();const l=L.polyline(n.track,{color:'#1f7fd6',weight:5}).addTo(gRun);map.fitBounds(l.getBounds(),{padding:[50,90]});panel(`<p>${esc(n.name)}, ${fmtD(n.dist)}</p><div class="row"><button id="xT">Masquer la trace</button></div>`);$('#xT').onclick=()=>{gRun.clearLayers();panel()}}
-  };
+  if(!runs.length)rTab='r';const g=$('#page'),done=rTab==='s',list=[...(done?runs:routes)].sort((a,b)=>b.t-a.t);
+  g.innerHTML=`<h1>Circuits</h1><div class="row"><button class="go" id="rN">Créer un circuit</button><button id="rF">Sortie libre</button></div>
+  ${routes.length&&!done?`<h3>Valider un point à moins de</h3><div class="srt" id="rR" style="grid-template-columns:repeat(4,1fr)">${RAD.map(r=>`<button data-r="${r}" aria-pressed="${r===rad}">${r} m</button>`).join('')}</div>`:''}
+  ${runs.length?`<div class="srt" id="rT" style="grid-template-columns:1fr 1fr"><button data-t="r" aria-pressed="${!done}">Mes circuits</button><button data-t="s" aria-pressed="${done}">Sorties faites</button></div>`:''}
+  <div id="rL"></div><div class="pager" id="rP"></div>`;
+  const box=$('#rL'),n=Math.max(1,Math.floor((box.clientHeight+10)/140)),pages=Math.max(1,Math.ceil(list.length/n));rPg=Math.max(0,Math.min(rPg,pages-1));
+  box.innerHTML=list.slice(rPg*n,rPg*n+n).map(r=>`<div class="card"><h3>${esc(r.name)}</h3><div class="mute">${done?`${fmtDate(r.t)}, ${fmtD(r.dist)} en ${fmtT(r.end-r.t)}, ${spots.filter(s=>s.runId===r.id).length} endroit(s)`:`${r.pts.length} points, ${fmtD(len(r.pts))}, environ ${fmtT(len(r.pts)/4000*36e5)} de marche`}</div><div class="row">${(done?[['see','Voir la trace'],['rr','Supprimer','warn']]:[['go','Lancer','go'],['ed','Modifier'],['more','Plus…']]).map(([a,t,c])=>`<button class="${c||''}" data-a="${a}" data-id="${esc(r.id)}">${t}</button>`).join('')}</div></div>`).join('')||`<div class="empty"><h3>Prépare ta sortie</h3><p>Pose tes points sur la carte, dans l’ordre où tu veux les faire. Au bord de l’eau, tu lances le circuit et l’app te guide.</p></div>`;
+  $('#rP').innerHTML=pages>1?`<button data-g="-1" ${rPg?'':'disabled'}>‹ ${rPg?'Page '+rPg:'Début'}</button><button data-g="1" ${rPg<pages-1?'':'disabled'}>${rPg<pages-1?'Page '+(rPg+2):'Fin'} ›</button>`:'';
+  $('#rP').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){rPg+=+b.dataset.g;pRoutes()}};
+  if($('#rT'))$('#rT').onclick=e=>{const b=e.target.closest('button');if(b){rTab=b.dataset.t;rPg=0;pRoutes()}};
+  if($('#rR'))$('#rR').onclick=e=>{const b=e.target.closest('button');if(b){rad=+b.dataset.r;ls('rad',rad);if(run)drawRoute(gRoute,run.pts,run.next);pRoutes()}};
+  $('#rN').onclick=()=>edit();$('#rF').onclick=()=>launch(null);box.onclick=e=>{const b=e.target.closest('[data-a]');if(b)routeAct(b.dataset.a,b.dataset.id)};
+}
+addEventListener('resize',()=>{if(cur==='routes'&&!$('#page').hidden)pRoutes()});
+async function routeAct(a,id){
+  const r=routes.find(x=>x.id===id),n=runs.find(x=>x.id===id);
+  if(a==='go')launch(r);if(a==='ed')edit(r);
+  if(a==='more'){sheet(head(esc(r.name),`${r.pts.length} points, ${fmtD(len(r.pts))}`)+`<div class="nav3"><button data-a="kom">Ouvrir dans Komoot</button><button data-a="gpx">Partager le GPX</button><button data-a="rm" class="warn">Supprimer le circuit</button></div>`);$('.nav3').onclick=e=>{const b=e.target.closest('[data-a]');if(b)routeAct(b.dataset.a,id)}}
+  if(a==='kom'||a==='gpx'){(a==='kom'?openFile:sendFile)(new File([gpx(r)],(r.name.replace(/[^\p{L}\d _-]/gu,'').trim()||'circuit')+'.gpx',{type:'application/gpx+xml'}))?.catch(fail);closeSheet(true)}
+  if(a==='rm'&&confirm(`Supprimer le circuit « ${r.name} » ?`)){await del('routes',id);routes=routes.filter(x=>x.id!==id);closeSheet(true);pRoutes()}
+  if(a==='rr'&&confirm('Supprimer cette sortie ? Les endroits marqués restent.')){await del('runs',id);runs=runs.filter(x=>x.id!==id);pRoutes()}
+  if(a==='see'){if(run)return toast('Termine d’abord la sortie en cours');if(n.track.length<2)return toast('Pas de trace enregistrée');show('map');follow=false;$('#bLoc').classList.remove('on');gRun.clearLayers();const l=L.polyline(n.track,{color:'#1f7fd6',weight:5}).addTo(gRun);map.fitBounds(l.getBounds(),{padding:[50,90]});panel(`<p>${esc(n.name)}, ${fmtD(n.dist)}</p><div class="row"><button id="xT">Masquer la trace</button></div>`);$('#xT').onclick=()=>{gRun.clearLayers();panel()}}
 }
 // trace avec un point tous les 25 m au plus : mieux acceptée et tracé conservé par les autres apps
 const gpx=r=>{const o=[];r.pts.forEach((p,i)=>{if(i){const a=r.pts[i-1],n=Math.ceil(map.distance(a,p)/25);for(let k=1;k<n;k++)o.push([a[0]+(p[0]-a[0])*k/n,a[1]+(p[1]-a[1])*k/n])}o.push(p)});
@@ -436,9 +448,9 @@ async function pMeteo(){
   const near=[...d.daily.sunrise,...d.daily.sunset].some(t=>Math.abs(n.time-t)<2400),sc=wxScene(n.weather_code,n.is_day!==0,near);
   g.innerHTML=`<div class="wx" style="background:${sc.bg}">${sc.svg}<div class="top"><div class="t">${b.t}°</div>${wxIcon(n.weather_code,n.is_day!==0,112)}</div><h3 style="font-size:22px">${sky(n.weather_code)}</h3><p>${pos?'À ta position':'Au centre de la carte'}, ${hm(n.time*1e3)}</p></div>
   <div class="fig"><div><b>${b.w} km/h</b>vent de ${b.d}</div><div><b>${Math.round(n.wind_gusts_10m)} km/h</b>rafales</div><div><b>${b.p}</b>hPa, ${b.tr}</div></div>
-  <h2>Prochaines heures</h2><div class="hrs">${d.hourly.time.slice(i,i+13).map((t,k)=>`<div>${new Date(t*1e3).getHours()} h${d.hourly.weather_code?.[i+k]!=null?wxIcon(d.hourly.weather_code[i+k],d.hourly.is_day?.[i+k]!==0,34):''}<b>${Math.round(d.hourly.temperature_2m[i+k])}°</b>${Math.round(d.hourly.wind_speed_10m[i+k])} km/h<br>pluie ${d.hourly.precipitation_probability[i+k]??0} %</div>`).join('')}</div>
-  <h2>Soleil et lune</h2><div class="sun"><i style="left:${pc(sr)}%;right:${100-pc(ss)}%"></i><u style="left:${pc(Date.now())}%"></u></div><p style="margin:0">Lever ${hm(sr)}, coucher ${hm(ss)}. ${m[0]}, éclairée à ${m[1]} %.</p>
-  <p class="mute">Coup du matin autour de ${hm(sr-36e5)} à ${hm(sr+36e5)}, coup du soir ${hm(ss-36e5)} à ${hm(ss+36e5)}. C’est un repère d’une heure avant et après le soleil, pas une promesse.</p><p class="mute">Météo : <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo.com</a></p>`;
+  <h2>Prochaines heures</h2><div class="hrs">${[0,2,4,6,8,10].map(k=>`<div>${new Date(d.hourly.time[i+k]*1e3).getHours()} h${d.hourly.weather_code?.[i+k]!=null?wxIcon(d.hourly.weather_code[i+k],d.hourly.is_day?.[i+k]!==0,34):''}<b>${Math.round(d.hourly.temperature_2m[i+k])}°</b><span>${Math.round(d.hourly.wind_speed_10m[i+k])} km/h</span><span class="pl">${d.hourly.precipitation_probability[i+k]??0} %</span></div>`).join('')}</div><p class="mute">Température, vent et risque de pluie</p>
+  <h2>Soleil et lune</h2><div class="sun"><i style="left:${pc(sr)}%;right:${100-pc(ss)}%"></i><u style="left:${pc(Date.now())}%"></u></div><p>Lever ${hm(sr)}, coucher ${hm(ss)}. ${m[0]}, éclairée à ${m[1]} %.</p>
+  <p class="mute">Repères : coup du matin ${hm(sr-36e5)} à ${hm(sr+36e5)}, coup du soir ${hm(ss-36e5)} à ${hm(ss+36e5)}.</p><p class="mute src">Météo : <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo</a></p>`;
 }
 
 /* ---------- pas de zoom de page : seule la carte zoome (Leaflet gère le pincement lui-même) ---------- */
