@@ -1,5 +1,5 @@
 'use strict';
-const VERSION=19;
+const VERSION=20;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -194,8 +194,8 @@ async function openSpot(s){
   $('#sD').onclick=async()=>{if(!confirm('Supprimer cet endroit, avec ses photos et ses notes vocales ?'))return;await tx(['spots','media'],t=>{(s.media||[]).forEach(id=>t.objectStore('media').delete(id));t.objectStore('spots').delete(s.id)});spots=spots.filter(x=>x.id!==s.id);closeSheet(true);refresh()};
 }
 
-/* ---------- carte de partage : toujours 1080×1920 ---------- */
-const CW=1080,CH=1920,PHOTO_MIN=540;
+/* ---------- carte de partage : toujours 1080×1800, SAFE = marge basse laissée vide pour les textes des réseaux ---------- */
+const CW=1080,CH=1800,PHOTO_MIN=560,SAFE=110;
 const timed=(u,ms=6000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(u,{signal:c.signal}).finally(()=>clearTimeout(t))};
 // adresse la plus proche (IGN), sinon la commune ; gardée avec l'endroit pour marcher ensuite hors ligne
 async function address(s){
@@ -245,8 +245,8 @@ async function makeCard(s,withPos){
       g.font='22px -apple-system,system-ui,sans-serif';const at=LAY[li][2],aw=g.measureText(at).width;g.fillStyle='#ffffffd9';g.fillRect(P,y+mapH-36,aw+34,36);g.fillStyle='#10211f';g.fillText(at,P+22,y+mapH-11);g.restore();y+=mapH+24;
       const q=qrcode(0,'M');q.addData(placeLink(s));q.make();const m=q.getModuleCount(),u=Math.floor(250/(m+8)),S=u*(m+8),qx=W-P-S,top=y;g.fillStyle='#fff';g.fillRect(qx,top,S,S);g.fillStyle='#000';for(let a=0;a<m;a++)for(let b=0;b<m;b++)if(q.isDark(a,b))g.fillRect(qx+(b+4)*u,top+(a+4)*u,u,u);
       y+=38;const mw=IN-S-32;if(ad)text(ad,700,36,'#fff',2,1.2,mw);text(`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)}`,500,32,'#cfe6e0',1,1.3,mw);text('Scanne le code pour ouvrir l’endroit',500,28,'#cfe6e0',1,1.3,mw);
-      F(700,26);g.fillStyle='#cfe6e0';g.fillText('Touche, carnet de pêche',P,top+S-8);y=top+S+44}
-    else{y+=14;F(700,26);g.fillStyle='#cfe6e0';g.fillText('Touche, carnet de pêche',P,y);y+=44}
+      F(700,26);g.fillStyle='#cfe6e0';g.fillText('Touche, carnet de pêche',P,top+S-8);y=top+S+SAFE}
+    else{y+=14;F(700,26);g.fillStyle='#cfe6e0';g.fillText('Touche, carnet de pêche',P,y);y+=SAFE}
     return Math.ceil(y)};
   // on réduit la carte puis le commentaire jusqu'à laisser au moins PHOTO_MIN à la photo
   const room=CH-PHOTO_MIN;let h=0;for(const o of[[400,8,2,3],[360,6,2,3],[320,4,2,2],[300,3,2,2],[270,2,2,2],[250,2,1,1],[230,1,1,1]])if((h=content(...o))<=room)break;
@@ -254,9 +254,9 @@ async function makeCard(s,withPos){
   x.drawImage(c,0,0,W,h,(W-W*k)/2,H,W*k,hh);
   // photo entière : recadrée si on n'en perd presque rien, sinon posée sur un fond flou d'elle-même
   const cover=(i,X,Y,w,h)=>{const q=Math.max(w/i.width,h/i.height),sw=w/q,sh=h/q;x.drawImage(i,(i.width-sw)/2,(i.height-sh)/2,sw,sh,X,Y,w,h)};
-  const place=(i,X,Y,w,h)=>{const a=(i.width/i.height)/(w/h);if(Math.min(a,1/a)>.82)return cover(i,X,Y,w,h);
+  const place=(i,X,Y,w,h)=>{const a=(i.width/i.height)/(w/h);if(Math.min(a,1/a)>.92)return cover(i,X,Y,w,h);
     const t=document.createElement('canvas');t.width=27;t.height=Math.max(2,Math.round(27*h/w));const q=t.getContext('2d'),z=Math.max(t.width/i.width,t.height/i.height);q.drawImage(i,(t.width-i.width*z)/2,(t.height-i.height*z)/2,i.width*z,i.height*z);
-    x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();x.imageSmoothingQuality='high';x.drawImage(t,X,Y,w,h);x.fillStyle='#0f3d3a66';x.fillRect(X,Y,w,h);const f=Math.min(w/i.width,h/i.height),dw=i.width*f,dh=i.height*f;x.drawImage(i,X+(w-dw)/2,Y+(h-dh)/2,dw,dh);x.restore()};
+    x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();x.imageSmoothingQuality='high';x.drawImage(t,X,Y,w,h);x.fillStyle='#0f3d3a66';x.fillRect(X,Y,w,h);const f=Math.min(w/i.width,h/i.height)*1.05,dw=i.width*f,dh=i.height*f;x.drawImage(i,X+(w-dw)/2,Y+(h-dh)/2,dw,dh);x.restore()};
   if(ph[0]){const r=ph.slice(1),sh=r.length?Math.round(Math.min(260,H*.28)):0,mh=H-sh-(sh?8:0),gw=(W-8*(r.length-1))/r.length;place(ph[0],0,0,W,mh);r.forEach((i,n)=>cover(i,n*(gw+8),mh+8,gw,sh));x.drawImage(pinI,P,H-92,116,145)}
   else{x.fillStyle=T[1];x.fillRect(0,0,W,H);const z=Math.min(420,H*.6);x.drawImage(await loadImg('data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${z}" height="${z}" viewBox="0 0 24 24">${glyph(s.type,'#fff',T[1])}</svg>`)),(W-z)/2,(H-z)/2,z,z)}
   const b=await new Promise((ok,ko)=>o.toBlob(b=>b?ok(b):ko(new Error('image impossible à créer')),'image/jpeg',.9));c.width=c.height=o.width=o.height=0;
