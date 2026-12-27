@@ -2,7 +2,13 @@
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
-const TYPES={spot:['Bon coin','#d9341f'],prise:['Prise','#e08a00'],acces:['Accès, parking','#1f6fb8'],danger:['Danger','#5b2a86']};
+const TYPES={spot:['Bon coin','#2e7d32'],prise:['Prise','#c25e00'],acces:['Accès, parking','#1f6fb8'],danger:['Danger','#c4161c']};
+// dessins 24×24 : f = couleur du dessin, h = couleur des détails évidés
+const GLYPH={spot:(f)=>`<path fill="${f}" d="M12 1.500l6 7.500h-2.800l4.300 6.500h-6V22h-3v-6.500h-6L8.800 9H6z"/>`,
+prise:(f,h)=>`<path fill="${f}" d="M1.500 12C5 6 11.500 5.500 16 10l6-4.500v13L16 14c-4.500 4.500-11 4-14.500-2z"/><circle cx="6.800" cy="11" r="1.300" fill="${h}"/>`,
+acces:(f,h)=>`<path fill="${f}" d="M5 6.500A2.500 2.500 0 017.400 5h9.200A2.500 2.500 0 0119 6.500l1.700 4.200A2.500 2.500 0 0122 13v6.500h-3.500V17.500h-13v2H2V13a2.500 2.500 0 011.300-2.300z"/><path fill="${h}" d="M7.300 7h9.400l1.300 3.300H6z"/><circle cx="6" cy="14" r="1.300" fill="${h}"/><circle cx="18" cy="14" r="1.300" fill="${h}"/>`,
+danger:(f,h)=>`<path fill="${f}" stroke="${f}" stroke-width="2" stroke-linejoin="round" d="M12 3.500L21.500 20h-19z"/><path stroke="${h}" stroke-width="2.400" stroke-linecap="round" d="M12 9.500v4.500"/><circle cx="12" cy="17.300" r="1.400" fill="${h}"/>`};
+const glyph=(t,f,h)=>(GLYPH[t]||GLYPH.spot)(f,h);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const fmtD=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(m<10000?2:1).replace('.',',')+' km';
 const fmtT=ms=>{const m=Math.floor(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
@@ -30,7 +36,7 @@ let li=ls('layer')??0,base;
 const setLayer=()=>{base?.remove();const[,u,a]=LAY[li];base=L.tileLayer(u,{attribution:a,maxNativeZoom:li===2?19:18,maxZoom:20,crossOrigin:'anonymous',keepBuffer:4}).addTo(map);ls('layer',li)};setLayer();
 map.on('moveend',()=>{const c=map.getCenter();ls('view',{c:[c.lat,c.lng],z:map.getZoom()})});
 const gSpots=L.layerGroup().addTo(map),gRoute=L.layerGroup().addTo(map),gRun=L.layerGroup().addTo(map);
-const pin=t=>L.divIcon({className:'pin',iconSize:[34,46],iconAnchor:[17,44],html:`<svg width="34" height="46" viewBox="0 0 34 46"><path d="M17 1v8M17 33v11" stroke="#10211f" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="21" r="13" fill="#fff" stroke="#10211f" stroke-width="2"/><path d="M4.500 21a12.500 12.500 0 0125 0z" fill="${TYPES[t]?.[1]||'#d9341f'}"/></svg>`});
+const pin=t=>{const c=(TYPES[t]||TYPES.spot)[1];return L.divIcon({className:'pin',iconSize:[40,50],iconAnchor:[20,48],html:`<svg width="40" height="50" viewBox="0 0 40 50" aria-hidden="true"><path d="M20 48C15 39 3 32 3 19.500a17 17 0 0134 0C37 32 25 39 20 48z" fill="${c}" stroke="#fff" stroke-width="2.500"/><g transform="translate(8.500 7.500) scale(.96)">${glyph(t,'#fff',c)}</g></svg>`})};
 const num=(n,c='')=>L.divIcon({className:'num '+c,iconSize:[30,30],html:`<b>${n}</b>`});
 function drawSpots(){gSpots.clearLayers();for(const s of spots)L.marker([s.lat,s.lng],{icon:pin(s.type),title:s.name||TYPES[s.type]?.[0]}).on('click',()=>{if(mode==='edit'){snap();ed.pts.push([s.lat,s.lng]);drawEd()}else if(mode!=='pick')openSpot(s)}).addTo(gSpots)}
 const len=p=>p.reduce((a,q,i)=>i?a+map.distance(p[i-1],q):0,0);
@@ -109,7 +115,7 @@ async function form(s){
   const isNew=!s.id,stamp=s.t||Date.now();s={type:'spot',media:[],...s};
   let media=(await Promise.all((s.media||[]).map(id=>get('media',id)))).filter(Boolean),dirty=false,rec=null,stream=null,timer,urls=[],closed=false,busy=0;
   sheet(head(isNew?'Nouvel endroit':'Modifier',`${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`)+`
-  <div class="chips" id="fT">${Object.entries(TYPES).map(([k,[n]])=>`<button data-t="${k}">${n}</button>`).join('')}</div>
+  <div class="chips" id="fT">${Object.entries(TYPES).map(([k,[n]])=>`<button data-t="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${glyph(k,'currentColor','var(--hole)')}</svg>${n}</button>`).join('')}</div>
   <label for="fN" style="margin-top:0">Nom</label><input id="fN" value="${esc(s.name)}" placeholder="Le vieux saule" autocomplete="off">
   <div id="fP"><label for="fE">Espèce</label><select id="fE">${espOpts(s.species)}</select><input id="fE2" value="${esc(s.species)}" placeholder="Nom de l’espèce" aria-label="Autre espèce" autocomplete="off" style="margin-top:8px">
   <div class="wheels"><div><label id="lS"></label><div class="wh" id="wS"></div></div><div><label id="lW"></label><div class="wrow"><div class="wh" id="wK"></div><div class="wh" id="wG"></div></div></div></div>
