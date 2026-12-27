@@ -1,5 +1,5 @@
 'use strict';
-const VERSION=16;
+const VERSION=17;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -387,21 +387,31 @@ async function doImport(f){try{const d=JSON.parse(await f.text());if(d.app!=='to
 let wc=null;
 async function weather(lat,lng){
   if(wc&&Date.now()-wc.at<6e5&&map.distance([lat,lng],wc.p)<3000)return wc.d;
-  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lng.toFixed(2)}&current=temperature_2m,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,pressure_msl,precipitation_probability,wind_speed_10m&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=2`);
+  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lng.toFixed(2)}&current=temperature_2m,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&hourly=weather_code,is_day,temperature_2m,pressure_msl,precipitation_probability,wind_speed_10m&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=2`);
   if(!r.ok)throw new Error('météo indisponible');const d=await r.json();wc={d,at:Date.now(),p:[lat,lng]};return d;
 }
 const hi=d=>Math.max(3,d.hourly.time.findLastIndex(t=>t<=d.current.time));
 const trend=d=>{const i=hi(d),x=d.hourly.pressure_msl[i]-d.hourly.pressure_msl[i-3];return x>1?'en hausse':x<-1?'en baisse':'stable'};
 const brief=d=>({t:Math.round(d.current.temperature_2m),w:Math.round(d.current.wind_speed_10m),d:card(d.current.wind_direction_10m),p:Math.round(d.current.pressure_msl),tr:trend(d)});
 const sky=c=>c===0?'Ciel dégagé':c<3?'Peu nuageux':c===3?'Couvert':c<50?'Brouillard':c<60?'Bruine':c<70?'Pluie':c<80?'Neige':c<83?'Averses':c<90?'Averses de neige':'Orage';
+// logos météo 32×32, d'après le code WMO d'Open-Meteo
+function wxIcon(c,day,size){
+  const cl='<path fill="var(--cloud)" d="M9.500 25a6 6 0 01-.7-11.960A8 8 0 0124 14.200 5.500 5.500 0 0123.500 25z"/>',up=`<g transform="translate(0 -5)">${cl}</g>`;
+  const sun=(x,y,r)=>`<g fill="#f2b632" stroke="#f2b632" stroke-width="2.200" stroke-linecap="round"><circle cx="${x}" cy="${y}" r="${r}" stroke="none"/>${[0,45,90,135,180,225,270,315].map(a=>{const q=a*Math.PI/180,p=k=>`${(x+Math.cos(q)*r*k).toFixed(1)} ${(y+Math.sin(q)*r*k).toFixed(1)}`;return`<path d="M${p(1.5)}L${p(1.85)}"/>`}).join('')}</g>`;
+  const moonI=(x,y,k)=>`<path fill="#e9c46a" transform="translate(${x} ${y}) scale(${k})" d="M3-9A9.500 9.500 0 109 4 8 8 0 013-9z"/>`,star=(x,y,k)=>day?sun(x,y,k):moonI(x,y,k/7);
+  const drops=(n,col='#4a9fe0')=>[[10,1],[16,3],[22,1]].slice(0,n).map(([x,d])=>`<path stroke="${col}" stroke-width="2.400" stroke-linecap="round" d="M${x} ${22.500+d}l-1.600 4.200"/>`).join('');
+  const flakes=[[10,25],[16,28],[22,25]].map(([x,y])=>`<g stroke="var(--snow)" stroke-width="1.700" stroke-linecap="round"><path d="M${x-2.2} ${y}h4.400M${x-1.1} ${y-1.9}l2.200 3.800M${x+1.1} ${y-1.9}l-2.200 3.800"/></g>`).join('');
+  const b=c===0?star(16,16,8):c<3?star(20.500,11,5.200)+`<g transform="translate(-2 2)">${cl}</g>`:c===3?cl:c<50?up+'<path stroke="var(--cloud)" stroke-width="2.400" stroke-linecap="round" d="M6 24h20M9 28.500h14"/>':c<60?up+drops(2):c<70?up+drops(3):c<80?up+flakes:c<83?star(23,8,4.500)+up+drops(3):c<90?star(23,8,4.500)+up+flakes:up+drops(1)+'<path fill="#f2b632" d="M18 17l-5 7h3.500l-1.500 6 6-8h-3.600l2.100-5z"/>';
+  return`<svg class="wi" width="${size}" height="${size}" viewBox="0 0 32 32" role="img" aria-label="${sky(c)}">${b}</svg>`;
+}
 function moon(){const a=((Date.now()-Date.UTC(2000,0,6,18,14))/864e5/29.530588853%1+1)%1;return[['Nouvelle lune','Premier croissant','Premier quartier','Gibbeuse croissante','Pleine lune','Gibbeuse décroissante','Dernier quartier','Dernier croissant'][Math.round(a*8)%8],Math.round((1-Math.cos(2*Math.PI*a))/2*100)]}
 async function pMeteo(){
   const c=pos||map.getCenter(),g=$('#page');g.innerHTML='<h1>Météo</h1><p class="mute">Chargement…</p>';let d;
   try{d=await weather(c.lat,c.lng)}catch{if(cur==='meteo'){g.innerHTML='<h1>Météo</h1><div class="empty"><h3>Météo indisponible</h3><p>Pas de réseau, ou le service ne répond pas. La carte déjà vue et ton carnet marchent sans.</p></div><button id="mR">Réessayer</button>';$('#mR').onclick=pMeteo}return}
   if(cur!=='meteo')return;const n=d.current,b=brief(d),i=hi(d),sr=d.daily.sunrise[1]*1e3,ss=d.daily.sunset[1]*1e3,m=moon(),day=new Date(sr).setHours(0,0,0,0),pc=t=>((t-day)/864e5*100).toFixed(1);
-  g.innerHTML=`<div class="wx"><div class="t">${b.t}°</div><h3 style="font-size:22px">${sky(n.weather_code)}</h3><p>${pos?'À ta position':'Au centre de la carte'}, ${hm(n.time*1e3)}</p></div>
+  g.innerHTML=`<div class="wx"><div class="top"><div class="t">${b.t}°</div>${wxIcon(n.weather_code,n.is_day!==0,112)}</div><h3 style="font-size:22px">${sky(n.weather_code)}</h3><p>${pos?'À ta position':'Au centre de la carte'}, ${hm(n.time*1e3)}</p></div>
   <div class="fig"><div><b>${b.w} km/h</b>vent de ${b.d}</div><div><b>${Math.round(n.wind_gusts_10m)} km/h</b>rafales</div><div><b>${b.p}</b>hPa, ${b.tr}</div></div>
-  <h2>Prochaines heures</h2><div class="hrs">${d.hourly.time.slice(i,i+13).map((t,k)=>`<div>${new Date(t*1e3).getHours()} h<b>${Math.round(d.hourly.temperature_2m[i+k])}°</b>${Math.round(d.hourly.wind_speed_10m[i+k])} km/h<br>pluie ${d.hourly.precipitation_probability[i+k]??0} %</div>`).join('')}</div>
+  <h2>Prochaines heures</h2><div class="hrs">${d.hourly.time.slice(i,i+13).map((t,k)=>`<div>${new Date(t*1e3).getHours()} h${d.hourly.weather_code?.[i+k]!=null?wxIcon(d.hourly.weather_code[i+k],d.hourly.is_day?.[i+k]!==0,34):''}<b>${Math.round(d.hourly.temperature_2m[i+k])}°</b>${Math.round(d.hourly.wind_speed_10m[i+k])} km/h<br>pluie ${d.hourly.precipitation_probability[i+k]??0} %</div>`).join('')}</div>
   <h2>Soleil et lune</h2><div class="sun"><i style="left:${pc(sr)}%;right:${100-pc(ss)}%"></i><u style="left:${pc(Date.now())}%"></u></div><p style="margin:0">Lever ${hm(sr)}, coucher ${hm(ss)}. ${m[0]}, éclairée à ${m[1]} %.</p>
   <p class="mute">Coup du matin autour de ${hm(sr-36e5)} à ${hm(sr+36e5)}, coup du soir ${hm(ss-36e5)} à ${hm(ss+36e5)}. C’est un repère d’une heure avant et après le soleil, pas une promesse.</p><p class="mute">Météo : <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo.com</a></p>`;
 }
