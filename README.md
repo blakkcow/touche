@@ -7,7 +7,7 @@ Web app sans étape de build, servie par GitHub Pages : https://blakkcow.github.
 Dans Safari : Partager > Sur l'écran d'accueil.
 
 - Les données restent sur le téléphone (IndexedDB). Sauvegarde : Journal > Exporter.
-- À chaque modification des fichiers, augmenter le numéro de `APP` dans `sw.js`, sinon les téléphones gardent l'ancienne version.
+- À chaque modification des fichiers, augmenter le numéro de `APP` dans `sw.js` et `VERSION` dans `app.js`, sinon les téléphones gardent l'ancienne version.
 - Test en local : `python3 -m http.server`, puis http://localhost:8000
 
 Cartes : IGN Géoplateforme, OpenStreetMap. Météo : Open-Meteo. Carte interactive : Leaflet 1.9.4 (BSD-2-Clause).

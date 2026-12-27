@@ -1,4 +1,5 @@
 'use strict';
+const VERSION=12;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -270,7 +271,7 @@ function pLog(){
   $('#page').innerHTML=`<h1>Journal</h1><div class="fig"><div><b>${P.length}</b>prise${P.length>1?'s':''}</div><div><b>${best&&n(best.size)?esc(best.size)+' cm':'–'}</b>${best&&n(best.size)?esc(best.species||'record'):'record'}</div><div><b>${spots.length}</b>endroit${spots.length>1?'s':''}</div></div>
   ${Object.keys(sp).length?`<p class="mute">${Object.entries(sp).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+' '+v).join(' · ')}</p>`:''}
   <input id="lQ" type="search" value="${esc(q)}" placeholder="Chercher un lieu, une espèce, un leurre" aria-label="Chercher"><div class="chips" id="lF">${[['','Tout'],...Object.entries(TYPES).map(([k,v])=>[k,v[0]])].map(([k,n])=>`<button data-f="${k}" aria-pressed="${k===filt}">${n}</button>`).join('')}</div>${filt==='prise'?`<div class="srt" id="lS2" role="group" aria-label="Trier les prises">${Object.entries(SORT).map(([k,[n]])=>`<button data-k="${k}" aria-pressed="${k===srt.k}">${n}${k===srt.k?(srt.d<0?' ↓':' ↑'):''}</button>`).join('')}</div><p class="mute" style="margin:6px 0 0">Prises les ${SORT[srt.k][srt.d<0?1:2]}</p>`:''}${NEAR.includes(filt)?'<p class="mute" id="lN" style="margin:0"></p>':''}<div id="lL"></div>
-  <h2>Sauvegarde</h2><p class="mute">Tout est stocké uniquement sur ce téléphone. Exporte de temps en temps pour ne rien perdre.</p><div class="row"><button id="lE">Exporter</button><label class="btn file">Importer<input id="lI" type="file" accept=".json,application/json" aria-label="Importer une sauvegarde"></label></div>`;
+  <h2>Sauvegarde</h2><p class="mute">Tout est stocké uniquement sur ce téléphone. Exporte de temps en temps pour ne rien perdre.</p><div class="row"><button id="lE">Exporter</button><label class="btn file">Importer<input id="lI" type="file" accept=".json,application/json" aria-label="Importer une sauvegarde"></label></div><p class="mute" style="margin-top:24px">Touche, version ${VERSION}</p>`;
   const list=()=>{const near=NEAR.includes(filt)&&pos,dm=near?new Map(spots.map(s=>[s.id,map.distance(pos,s)])):null;listAt=near?{lat:pos.lat,lng:pos.lng}:null;
     if($('#lN'))$('#lN').textContent=near?'Du plus proche au plus loin de toi':'En attente du GPS, triés par date';
     const k=q.toLowerCase(),L=spots.filter(s=>(!filt||s.type===filt)&&[s.name,s.note,s.species,s.lure].join(' ').toLowerCase().includes(k)).sort((a,b)=>{if(near)return dm.get(a.id)-dm.get(b.id);if(filt!=='prise')return b.t-a.t;if(srt.k==='t')return(a.t-b.t)*srt.d;
@@ -325,4 +326,10 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!e.target.close
 async function load(){[spots,routes,runs]=await Promise.all(['spots','routes','runs'].map(all))}
 load().then(()=>{refresh();const r=ls('run');if(r){run=r;resume();toast('Sortie reprise où elle en était')}}).catch(fail);
 startGPS();navigator.storage?.persist?.().catch(()=>{});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// mise à jour : vérifiée à chaque retour dans l'app, appliquée dès que rien n'est en cours
+if('serviceWorker'in navigator){
+  const sw=navigator.serviceWorker,had=!!sw.controller;let ready=false;
+  const apply=()=>{if(!ready)return;if(mode==='idle'&&$('#sheet').hidden&&!run){ready=false;location.reload()}else toast('Mise à jour prête : elle s’installera quand tu auras fini',4000)};
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(ready)apply();else r.update().catch(()=>{})}})).catch(()=>{});
+  sw.addEventListener('controllerchange',()=>{if(had){ready=true;apply()}});
+}
