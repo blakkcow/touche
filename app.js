@@ -60,6 +60,7 @@ function onPos(p){
   meM.setLatLng(pos);meC.setLatLng(pos).setRadius(pos.acc);
   if(follow&&mode!=='edit'&&mode!=='pick'){if(first)map.setView(pos,16);else map.panTo(pos)}first=false;
   if(run)onRunPos();
+  if(cur==='log'&&NEAR.includes(filt)&&relist&&(!listAt||map.distance(listAt,pos)>25))relist();
 }
 map.on('dragstart',()=>{follow=false;$('#bLoc').classList.remove('on')});
 $('#bLoc').innerHTML=ic(I.loc);$('#bLoc').classList.add('on');$('#bLayer').innerHTML=ic(I.layer);
@@ -260,17 +261,21 @@ async function finish(){
 }
 
 /* ---------- journal ---------- */
+// filtres triés par distance ; relist redessine la liste quand on a bougé
+const NEAR=['spot','acces'];let relist=null,listAt=null;
 let filt='',q='',srt=ls('sort')||{k:'t',d:-1};
 const SORT={t:['Date','plus récentes d’abord','plus anciennes d’abord'],size:['Taille','plus grandes d’abord','plus petites d’abord'],weight:['Poids','plus lourdes d’abord','plus légères d’abord']};
 function pLog(){
   const P=spots.filter(s=>s.type==='prise'),n=v=>parseFloat(String(v||'').replace(',','.'))||0,best=[...P].sort((a,b)=>n(b.size)-n(a.size))[0],sp={};P.forEach(s=>s.species&&(sp[s.species]=(sp[s.species]||0)+1));
   $('#page').innerHTML=`<h1>Journal</h1><div class="fig"><div><b>${P.length}</b>prise${P.length>1?'s':''}</div><div><b>${best&&n(best.size)?esc(best.size)+' cm':'–'}</b>${best&&n(best.size)?esc(best.species||'record'):'record'}</div><div><b>${spots.length}</b>endroit${spots.length>1?'s':''}</div></div>
   ${Object.keys(sp).length?`<p class="mute">${Object.entries(sp).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+' '+v).join(' · ')}</p>`:''}
-  <input id="lQ" type="search" value="${esc(q)}" placeholder="Chercher un lieu, une espèce, un leurre" aria-label="Chercher"><div class="chips" id="lF">${[['','Tout'],...Object.entries(TYPES).map(([k,v])=>[k,v[0]])].map(([k,n])=>`<button data-f="${k}" aria-pressed="${k===filt}">${n}</button>`).join('')}</div>${filt==='prise'?`<div class="srt" id="lS2" role="group" aria-label="Trier les prises">${Object.entries(SORT).map(([k,[n]])=>`<button data-k="${k}" aria-pressed="${k===srt.k}">${n}${k===srt.k?(srt.d<0?' ↓':' ↑'):''}</button>`).join('')}</div><p class="mute" style="margin:6px 0 0">Prises les ${SORT[srt.k][srt.d<0?1:2]}</p>`:''}<div id="lL"></div>
+  <input id="lQ" type="search" value="${esc(q)}" placeholder="Chercher un lieu, une espèce, un leurre" aria-label="Chercher"><div class="chips" id="lF">${[['','Tout'],...Object.entries(TYPES).map(([k,v])=>[k,v[0]])].map(([k,n])=>`<button data-f="${k}" aria-pressed="${k===filt}">${n}</button>`).join('')}</div>${filt==='prise'?`<div class="srt" id="lS2" role="group" aria-label="Trier les prises">${Object.entries(SORT).map(([k,[n]])=>`<button data-k="${k}" aria-pressed="${k===srt.k}">${n}${k===srt.k?(srt.d<0?' ↓':' ↑'):''}</button>`).join('')}</div><p class="mute" style="margin:6px 0 0">Prises les ${SORT[srt.k][srt.d<0?1:2]}</p>`:''}${NEAR.includes(filt)?'<p class="mute" id="lN" style="margin:0"></p>':''}<div id="lL"></div>
   <h2>Sauvegarde</h2><p class="mute">Tout est stocké uniquement sur ce téléphone. Exporte de temps en temps pour ne rien perdre.</p><div class="row"><button id="lE">Exporter</button><label class="btn file">Importer<input id="lI" type="file" accept=".json,application/json" aria-label="Importer une sauvegarde"></label></div>`;
-  const list=()=>{const k=q.toLowerCase(),L=spots.filter(s=>(!filt||s.type===filt)&&[s.name,s.note,s.species,s.lure].join(' ').toLowerCase().includes(k)).sort((a,b)=>{if(filt!=='prise')return b.t-a.t;if(srt.k==='t')return(a.t-b.t)*srt.d;
+  const list=()=>{const near=NEAR.includes(filt)&&pos,dm=near?new Map(spots.map(s=>[s.id,map.distance(pos,s)])):null;listAt=near?{lat:pos.lat,lng:pos.lng}:null;
+    if($('#lN'))$('#lN').textContent=near?'Du plus proche au plus loin de toi':'En attente du GPS, triés par date';
+    const k=q.toLowerCase(),L=spots.filter(s=>(!filt||s.type===filt)&&[s.name,s.note,s.species,s.lure].join(' ').toLowerCase().includes(k)).sort((a,b)=>{if(near)return dm.get(a.id)-dm.get(b.id);if(filt!=='prise')return b.t-a.t;if(srt.k==='t')return(a.t-b.t)*srt.d;
       const x=n(a[srt.k]),y=n(b[srt.k]);return !x||!y?(y?1:0)-(x?1:0)||b.t-a.t:(x-y)*srt.d||b.t-a.t});
-    $('#lL').innerHTML=L.map(s=>`<button class="item" data-s="${esc(s.id)}">${/^data:image\/jpeg;base64,[\w+/=]+$/.test(s.thumb)?`<img src="${s.thumb}" alt="">`:`<span class="ph">${pin(s.type).options.html}</span>`}<div><h3>${esc(s.name||s.species||TYPES[s.type]?.[0])}</h3><p class="mute">${esc([s.name&&s.species,s.size&&s.size+' cm',s.weight&&s.weight+' kg',s.note].filter(Boolean).join(' · ')||TYPES[s.type]?.[0])}</p><p class="mute">${fmtDate(s.t)}</p></div>${s.voice?ic(I.mic):''}</button>`).join('')||`<div class="empty"><h3>${spots.length?'Rien ne correspond':'Ton carnet est vide'}</h3><p>${spots.length?'Essaie un autre mot ou un autre filtre.':'Touche Marquer au bord de l’eau pour garder ton premier endroit.'}</p></div>`};list();
+    $('#lL').innerHTML=L.map(s=>`<button class="item" data-s="${esc(s.id)}">${/^data:image\/jpeg;base64,[\w+/=]+$/.test(s.thumb)?`<img src="${s.thumb}" alt="">`:`<span class="ph">${pin(s.type).options.html}</span>`}<div><h3>${esc(s.name||s.species||TYPES[s.type]?.[0])}</h3><p class="mute">${esc([s.name&&s.species,s.size&&s.size+' cm',s.weight&&s.weight+' kg',s.note].filter(Boolean).join(' · ')||TYPES[s.type]?.[0])}</p><p class="mute">${near?`<b style="color:var(--ink)">à ${fmtD(dm.get(s.id))}</b>, `:''}${fmtDate(s.t)}</p></div>${s.voice?ic(I.mic):''}</button>`).join('')||`<div class="empty"><h3>${spots.length?'Rien ne correspond':'Ton carnet est vide'}</h3><p>${spots.length?'Essaie un autre mot ou un autre filtre.':'Touche Marquer au bord de l’eau pour garder ton premier endroit.'}</p></div>`};list();relist=list;
   $('#lQ').oninput=e=>{q=e.target.value;list()};$('#lF').onclick=e=>{const b=e.target.closest('button');if(b){filt=b.dataset.f;pLog()}};
   if($('#lS2'))$('#lS2').onclick=e=>{const b=e.target.closest('button');if(b){const k=b.dataset.k;srt=k===srt.k?{k,d:-srt.d}:{k,d:-1};ls('sort',srt);pLog()}};
   $('#lL').onclick=e=>{const b=e.target.closest('[data-s]');if(b)openSpot(spots.find(s=>s.id===b.dataset.s))};$('#lE').onclick=doExport;$('#lI').onchange=e=>e.target.files[0]&&doImport(e.target.files[0]);
