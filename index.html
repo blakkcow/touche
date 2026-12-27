@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Touche</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Touche">
+<meta name="theme-color" content="#0f3d3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="app.css">
+</head><body>
+<div id="map"></div>
+<div id="top"><div id="hud" hidden></div><div id="gps" role="status">Recherche GPS…</div></div>
+<div id="side"><button id="bLayer" aria-label="Changer le fond de carte"></button><button id="bLoc" aria-label="Me localiser"></button></div>
+<div id="cross" hidden></div>
+<div id="panel" hidden></div>
+<main id="page" hidden></main>
+<nav>
+<button data-p="map" class="on"></button><button data-p="routes"></button><button id="mark"></button><button data-p="log"></button><button data-p="meteo"></button>
+</nav>
+<div id="shade" hidden></div><section id="sheet" role="dialog" aria-modal="true" hidden></section>
+<div id="lock" hidden><svg class="arr" viewBox="0 0 56 56" aria-hidden="true"><path d="M28 4l17 46-17-11-17 11z" fill="#ff8a75"/></svg><b></b><small></small><p id="lockG"></p><div id="slide"><span>Glisse pour déverrouiller</span><i></i></div></div>
+<div id="toast" role="status" hidden></div>
+<script src="leaflet.js"></script><script src="app.js"></script>
+</body></html>
