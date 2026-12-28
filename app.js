@@ -1,5 +1,5 @@
 'use strict';
-const VERSION=25;
+const VERSION=26;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=(p,x='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${x}>${p}</svg>`;
 const I={map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/>',log:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',layer:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',loc:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',cam:'<path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>'};
@@ -29,12 +29,13 @@ const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k))
 
 /* ---------- carte ---------- */
 const ign=(l,f)=>`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${l}&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/${f}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
-const LAY=[['Plan IGN',ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2','png'),'© IGN Géoplateforme'],['Vue aérienne',ign('ORTHOIMAGERY.ORTHOPHOTOS','jpeg'),'© IGN Géoplateforme'],['OpenStreetMap','https://tile.openstreetmap.org/{z}/{x}/{y}.png','© contributeurs OpenStreetMap']];
+const LAY=[['Plan IGN',ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2','png'),'© IGN Géoplateforme'],['Vue aérienne',ign('ORTHOIMAGERY.ORTHOPHOTOS','jpeg'),'© IGN Géoplateforme'],['OpenStreetMap','https://tile.openstreetmap.org/{z}/{x}/{y}.png','© contributeurs OpenStreetMap'],['Fonds marins',null,'© IGN Géoplateforme | Profondeurs : EMODnet Bathymetry (CC BY 4.0), pas pour la navigation']];
+const SEA=3,card_=()=>LAY[li===SEA?0:li]; // la carte de partage garde le plan IGN
 const view=ls('view')||{c:[48.85,2.35],z:11};
 const map=L.map('map',{zoomControl:false,attributionControl:false}).setView(view.c,view.z);
 L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
-let li=ls('layer')??0,base;
-const setLayer=()=>{base?.remove();const[,u,a]=LAY[li];base=L.tileLayer(u,{attribution:a,maxNativeZoom:li===2?19:18,maxZoom:20,crossOrigin:'anonymous',keepBuffer:4}).addTo(map);ls('layer',li)};setLayer();
+let li=ls('layer')??0,base,sea;
+const setLayer=()=>{base?.remove();sea?.remove();sea=null;const[,,a]=LAY[li],u=card_()[1];base=L.tileLayer(u,{attribution:a,maxNativeZoom:li===2?19:18,maxZoom:20,crossOrigin:'anonymous',keepBuffer:4}).addTo(map);if(li===SEA)sea=L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms',{layers:'emodnet:mean_multicolour,emodnet:contours',format:'image/png',transparent:true,version:'1.1.1',opacity:.75,maxZoom:20}).addTo(map);ls('layer',li)};setLayer();
 map.on('moveend',()=>{const c=map.getCenter();ls('view',{c:[c.lat,c.lng],z:map.getZoom()})});
 const gSpots=L.layerGroup().addTo(map),gRoute=L.layerGroup().addTo(map),gRun=L.layerGroup().addTo(map);
 const pin=t=>{const c=(TYPES[t]||TYPES.spot)[1];return L.divIcon({className:'pin',iconSize:[40,50],iconAnchor:[20,48],html:`<svg width="40" height="50" viewBox="0 0 40 50" aria-hidden="true"><path d="M20 48C15 39 3 32 3 19.500a17 17 0 0134 0C37 32 25 39 20 48z" fill="${c}" stroke="#fff" stroke-width="2.500"/><g transform="translate(8.500 7.500) scale(.96)">${glyph(t,'#fff',c)}</g></svg>`})};
@@ -66,7 +67,7 @@ function onPos(p){
 map.on('dragstart',()=>{follow=false;$('#bLoc').classList.remove('on')});
 $('#bLoc').innerHTML=ic(I.loc);$('#bLoc').classList.add('on');$('#bLayer').innerHTML=ic(I.layer);
 $('#bLoc').onclick=()=>{follow=true;$('#bLoc').classList.add('on');if(pos)map.setView(pos,Math.max(map.getZoom(),16));else startGPS()};
-$('#bLayer').onclick=()=>{li=(li+1)%LAY.length;setLayer();toast(LAY[li][0]+(li===2?' (avec réseau seulement)':''))};
+$('#bLayer').onclick=()=>{li=(li+1)%LAY.length;setLayer();toast(LAY[li][0]+(li===2?' (avec réseau seulement)':li===SEA?' : rouge = peu profond. Touche l’eau pour la profondeur':''),li===SEA?5000:2600)};
 let compassOn=false;
 async function askCompass(){if(compassOn)return;try{const D=window.DeviceOrientationEvent;if(D?.requestPermission&&await D.requestPermission()!=='granted')return;compassOn=true;addEventListener('deviceorientation',e=>{if(e.webkitCompassHeading!=null){compass=e.webkitCompassHeading;turn()}})}catch{}}
 
@@ -211,7 +212,7 @@ async function mapCanvas(s,w,h){
   const z=16,k=1.6,n=2**z,wx=(+s.lng+180)/360*n,sn=Math.sin(s.lat*Math.PI/180),wy=(.5-Math.log((1+sn)/(1-sn))/(4*Math.PI))*n,T=256*k,c=document.createElement('canvas');c.width=w;c.height=h;
   const g=c.getContext('2d'),cx=w/2,cy=h*.56;g.fillStyle='#d5e3de';g.fillRect(0,0,w,h);const jobs=[];
   for(let x=Math.floor(wx-cx/T);x<=Math.floor(wx+(w-cx)/T);x++)for(let y=Math.floor(wy-cy/T);y<=Math.floor(wy+(h-cy)/T);y++)
-    jobs.push(loadImg(L.Util.template(LAY[li][1],{x,y,z}),1).then(i=>g.drawImage(i,Math.round(cx+(x-wx)*T),Math.round(cy+(y-wy)*T),Math.ceil(T)+1,Math.ceil(T)+1)));
+    jobs.push(loadImg(L.Util.template(card_()[1],{x,y,z}),1).then(i=>g.drawImage(i,Math.round(cx+(x-wx)*T),Math.round(cy+(y-wy)*T),Math.ceil(T)+1,Math.ceil(T)+1)));
   const ok=(await Promise.allSettled(jobs)).some(r=>r.status==='fulfilled');
   if(!ok){g.fillStyle='#50645f';g.font='600 30px -apple-system,system-ui,sans-serif';g.textAlign='center';g.fillText('Carte indisponible sans réseau',cx,h*.2)}
   g.drawImage(await icon(s.type,3),cx-60,cy-144,120,150);
@@ -244,7 +245,7 @@ async function makeCard(s,withPos){
         g.fillStyle='#fff';box(x,y,w,64,32);g.fill();g.fillStyle='#0f3d3a';g.fillText(f,x+26,y+44);x+=w+12}y+=116}
     if(s.note&&noteL){y+=8;text(s.note,500,36,'#fff',noteL,1.28)}
     if(withPos){y-=8;g.save();box(P,y,IN,mapH,30);g.clip();g.drawImage(mc,0,(480-mapH)*.45,IN,mapH,P,y,IN,mapH);
-      g.font='22px -apple-system,system-ui,sans-serif';const at=LAY[li][2],aw=g.measureText(at).width;g.fillStyle='#ffffffd9';g.fillRect(P,y+mapH-36,aw+34,36);g.fillStyle='#10211f';g.fillText(at,P+22,y+mapH-11);g.restore();y+=mapH+24;
+      g.font='22px -apple-system,system-ui,sans-serif';const at=card_()[2],aw=g.measureText(at).width;g.fillStyle='#ffffffd9';g.fillRect(P,y+mapH-36,aw+34,36);g.fillStyle='#10211f';g.fillText(at,P+22,y+mapH-11);g.restore();y+=mapH+24;
       const q=qrcode(0,'M');q.addData(placeLink(s));q.make();const m=q.getModuleCount(),u=Math.floor(250/(m+8)),S=u*(m+8),qx=W-P-S,top=y;g.fillStyle='#fff';g.fillRect(qx,top,S,S);g.fillStyle='#000';for(let a=0;a<m;a++)for(let b=0;b<m;b++)if(q.isDark(a,b))g.fillRect(qx+(b+4)*u,top+(a+4)*u,u,u);
       y+=38;const mw=IN-S-32;if(ad)text(ad,700,36,'#fff',2,1.2,mw);text(`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)}`,500,32,'#cfe6e0',1,1.3,mw);text('Scanne le code pour ouvrir l’endroit',500,28,'#cfe6e0',1,1.3,mw);
       F(700,26);g.fillStyle='#cfe6e0';g.fillText('Touche, carnet de pêche',P,top+S-8);y=top+S+SAFE}
@@ -321,6 +322,15 @@ function drawEd(){
   $('#eI').textContent=p.length?`${p.length} point${p.length>1?'s':''}, ${fmtD(len(p))}. Glisse un point pour le bouger, touche-le pour le retirer.`:'Touche la carte pour poser tes points dans l’ordre.';
 }
 map.on('click',e=>{if(mode==='edit'){snap();ed.pts.push([e.latlng.lat,e.latlng.lng]);drawEd()}});
+
+// profondeur en mer au point touché (EMODnet, maille d'environ 115 m)
+let dJob=0;
+map.on('click',async e=>{
+  if(li!==SEA||(mode!=='idle'&&mode!=='run'))return;const me=++dJob,p=e.latlng.wrap();toast('Mesure…',8000);let m;
+  try{const r=await timed(`https://rest.emodnet-bathymetry.eu/depth_sample?geom=POINT(${p.lng.toFixed(5)}%20${p.lat.toFixed(5)})`);m=r.ok?(await r.json()).avg??null:null}catch{m=undefined}
+  if(me!==dJob||li!==SEA)return;
+  toast(m===undefined?'Profondeur indisponible, vérifie le réseau':m===null||m>=0?'Pas de profondeur connue ici':`Environ ${(-m).toFixed(-m<20?1:0).replace('.',',')} m de fond`,4000);
+});
 
 /* ---------- sortie en cours ---------- */
 let run=null,prev=null,lock=null,trackL,ac;
